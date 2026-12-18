@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Four Head Looper - Peculiar Instruments (Single-Pane v25)</title>
+<!-- The link to the plugin. Opened in a browser there is no such file: the page runs alone. -->
+<script type="module" src="./plugin/plugin.js"></script>
 <style>
   :root {
     --walnut: #2a160b;
@@ -145,7 +147,7 @@
   }
   #lorenzCanvas { width: 184px; height: 102px; display: block; }
   .lorenz-meta { display: flex; flex-direction: column; gap: 7px; }
-  .lorenz-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .lorenz-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   .lorenz-title {
     font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase;
     color: var(--brass-hi); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -444,6 +446,11 @@
   .reset-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
   .reset-pair .mod-reset-btn { width: 100%; }
   .mod-reset-btn.fired { border-color: var(--amber); color: var(--amber); }
+
+  /* In the plugin: the host brings the audio and MIDI, so the mock-up's own bar and switch go. */
+  .in-plugin .utility-bar, .in-plugin .midi-notice { display: none; }
+  .in-plugin .audio-btn { visibility: hidden; }
+  .lorenz-speed-box, .cap-mix-box { position: relative; }
 </style>
 </head>
 <body>
@@ -492,7 +499,7 @@
             <div class="lorenz-top">
               <span class="lorenz-title">Lorenz Butterfly — 4 Quadrature Sources</span>
               <span class="rho-pill" id="rhoReadout" title="Dynamic Rayleigh number perturbed by capacitor bursts">ρ 28.0</span>
-              <div class="lorenz-speed-box">
+              <div class="lorenz-speed-box" data-param="lorenz_speed">
                 <span style="font-size:8.5px;color:var(--cream-dim);font-family:ui-monospace,monospace;">SPEED</span>
                 <input type="range" id="lorenzSpeed" min="0.05" max="4.0" step="0.05" value="0.85">
                 <span id="lorenzSpeedVal" style="width:36px;text-align:right;font-size:8.5px;font-family:ui-monospace,monospace;color:var(--cyan);">0.85x</span>
@@ -506,7 +513,7 @@
         <div class="cap-bank-strip">
           <div class="cap-header">
             <span class="lorenz-title">Capacitor Bank</span>
-            <div class="cap-mix-box" title="Global Capacitor Bank Mix (scales audible Wavefolder + Harmonic Feedback burst output)">
+            <div class="cap-mix-box" data-param="cap_mix" title="Global Capacitor Bank Mix (scales audible Wavefolder + Harmonic Feedback burst output)">
               <span style="font-size:7.5px;color:var(--cream-dim);font-family:ui-monospace,monospace;">MIX</span>
               <input type="range" id="capMix" min="0" max="1" step="0.01" value="1">
               <span id="capMixVal" style="width:28px;text-align:right;font-size:7.5px;font-family:ui-monospace,monospace;color:var(--amber);font-variant-numeric:tabular-nums;">100%</span>
@@ -536,7 +543,7 @@
           <div class="btn-row" id="revBtnRow"></div>
 
           <!-- MUTUALLY EXCLUSIVE PRE-LOOPER SWITCH (REV | DLY) -->
-          <div class="mode-switch-bar" style="position:relative;">
+          <div class="mode-switch-bar" data-param="pre_mode" style="position:relative;">
             <span class="cc-badge" style="top:-8px;left:10px;right:auto;">CC 66</span>
             <div class="mode-pill-group" role="group" aria-label="Pre-Looper Engine Mode">
               <button type="button" class="mode-pill-btn active" id="btnModeRev">REV</button>
@@ -552,7 +559,7 @@
 
           <div class="sub-strip">
             <span style="font-size:9px;color:var(--cream-dim);">IN</span>
-            <div class="xfader-ctrl" id="xfWrap"></div>
+            <div class="xfader-ctrl" id="xfWrap" data-param="mix"></div>
             <span style="font-size:9px;color:var(--cream-dim);">BUF</span>
             <span id="xfReadout" style="width:36px;text-align:right;font-family:ui-monospace,monospace;font-size:10px;font-variant-numeric:tabular-nums;">100%</span>
           </div>
@@ -581,7 +588,7 @@
             <span id="typeLabelTitle">Detented Type Selector (Reverb Algorithm)</span>
             <span>CC 106</span>
           </div>
-          <div class="btn-row" style="grid-template-columns: 1fr 1fr;" id="typeDetentRow"></div>
+          <div class="btn-row" style="grid-template-columns: 1fr 1fr;position:relative;" data-param="rev_type" id="typeDetentRow"></div>
         </div>
       </div>
     </div>
@@ -591,6 +598,8 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", () => {
+  const plugin = window.plugin;   // undefined in a browser
+  document.body.classList.toggle("in-plugin", !!plugin);
   const HEAD_COLORS = ["#ffb53a", "#5ce1ff", "#ff5a3c", "#f2e8cc"];
   const REV_TYPES = ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"];
   const REV_ROUTES = ["Input", "Both", "Loop"];
@@ -917,10 +926,17 @@ document.addEventListener("DOMContentLoaded", () => {
     return (p > 0 ? "+" : "") + p + "%";
   }
 
+  // The parameter behind an attenuverter. F1 to F6 have one each, whatever the mode.
+  function modParam(id) {
+    const f = SHARED_SLOT_IDS.indexOf(id);
+    return f >= 0 ? `mod_f${f + 1}` : `mod_${id}`;
+  }
+
   function createAttenuverter(targetId, labelText) {
     const srcIdx = HARDWIRED_SOURCE[targetId] ?? 0;
     const wrap = document.createElement("div");
     wrap.className = "att-wrap";
+    wrap.dataset.param = modParam(targetId);
     wrap.title = `${labelText} Mod Attenuverter (-100%..+100%, hardwired Q${srcIdx + 1}, dbl-click zero)`;
     wrap.innerHTML = `<div class="att-top-row"><div class="att-dial zero"><div class="att-ptr"></div></div><span class="src-badge q${srcIdx + 1}">Q${srcIdx + 1}</span></div><div class="att-val">0%</div>`;
     const dial = wrap.querySelector(".att-dial");
@@ -1117,6 +1133,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function ensureAudioEngine() {
+    if (plugin) return;   // the sound comes from the plugin
     if (audioCtx) { if (audioCtx.state === "suspended") audioCtx.resume(); return; }
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     sampleRate = audioCtx.sampleRate;
@@ -1429,7 +1446,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (nextMode === preMode) return;
     SHARED_SLOT_IDS.forEach(id => { bankNorms[preMode][id] = paramMap.get(id).getNormalisedValue(); });
     preMode = nextMode;
-    if (preMode === "rev") {
+    if (preMode === "rev" && !plugin) {
       bankNorms.rev.rev_wet_on = 1; // Ensure WET ON (B1) is active when switching to REV
     }
     const specs = PRE_MODES[preMode].specs;
@@ -1447,7 +1464,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const modeState = paramMap.get("pre_mode");
   modeState.valueChangedEvent.addListener(() => applyPreMode(PRE_MODE_ORDER[modeState.getScaledValue()]));
   PRE_MODE_ORDER.forEach((k, i) => {
-    PRE_MODES[k].btn.onclick = () => { ensureAudioEngine(); modeState.setNormalisedValue(i / 2); };
+    PRE_MODES[k].btn.onclick = () => {
+      ensureAudioEngine();
+      const changed = k !== preMode;
+      modeState.setNormalisedValue(i / 2);
+      // In the plugin only a click does this: loading a project must leave its settings alone.
+      if (plugin && changed && k === "rev") paramMap.get("rev_wet_on").setNormalisedValue(1);
+    };
   });
   showPreMode();
   bpmInput.addEventListener("input", () => {
@@ -1459,7 +1482,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Build Faders F1-F6
   ["f1","f2","f3","f4","f5","f6"].forEach(slot => {
     const p = PARAMS.find(x => x.slot === slot), s = paramMap.get(p.id);
-    const el = document.createElement("div"); el.className = "fader-ctrl";
+    const el = document.createElement("div"); el.className = "fader-ctrl"; el.dataset.param = p.id;
     el.innerHTML = `<span class="cc-badge">CC ${p.cc}</span><div class="fader-track"><div class="fader-slot"></div><div class="fader-cap mod-ghost" style="opacity:0.35;pointer-events:none;border-color:var(--cyan);"></div><div class="fader-cap"></div></div><div class="ctrl-label">${p.name}</div>`;
     el.appendChild(createAttenuverter(p.id, p.name));
     fadersGrid.appendChild(el);
@@ -1493,7 +1516,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const pushSlot = ["p1","p2","p4","p5"][hIdx % 4];
     const pushParam = isPos ? PARAMS.find(x => x.slot === pushSlot) : null;
     const col = HEAD_COLORS[hIdx % 4];
-    const el = document.createElement("div"); el.className = "ctrl";
+    const el = document.createElement("div"); el.className = "ctrl"; el.dataset.param = p.id;
     el.innerHTML = `<span class="cc-badge">CC ${p.cc}</span><div class="ctrl-main"><div class="knob-wrap"><svg class="knob-arc" viewBox="0 0 56 56"><path d="M 11 45 A 24 24 0 1 1 45 45" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="3" stroke-linecap="round"/><path class="arc-mod" d="M 11 45 A 24 24 0 1 1 45 45" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.55" stroke-dasharray="113" stroke-dashoffset="56"/><path class="arc-val" d="M 11 45 A 24 24 0 1 1 45 45" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-dasharray="113" stroke-dashoffset="56"/></svg><div class="knob-crown"><div class="knob-pointer"></div></div>${pushParam ? `<div class="loop-dot ${loopEnabled[hIdx] ? "on" : ""}" title="CC ${pushParam.cc}: Loop H${hIdx+1}"></div>` : ""}</div><div class="ctrl-label">${p.name}</div></div>`;
     el.appendChild(createAttenuverter(p.id, p.name));
     container.appendChild(el);
@@ -1503,6 +1526,7 @@ document.addEventListener("DOMContentLoaded", () => {
     knobModArcs.set(p.id, modArc);
     if (pushParam) {
       const dot = el.querySelector(".loop-dot");
+      dot.dataset.param = pushParam.id;
       dot.addEventListener("dblclick", e => e.stopPropagation());
       dot.addEventListener("pointerdown", e => {
         e.stopPropagation(); ensureAudioEngine();
@@ -1608,7 +1632,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const pair = document.createElement("div"); pair.className = "reset-pair";
     HEAD_RESETS.forEach(d => {
       const st = paramMap.get(`reset_${d.key}_${h}`);
-      const wrap = document.createElement("div"); wrap.className = "pill-ctrl";
+      const wrap = document.createElement("div"); wrap.className = "pill-ctrl"; wrap.dataset.param = st.def.id;
       wrap.innerHTML = `<span class="cc-badge" style="top:-9px;right:0;">CC ${st.def.cc}</span><button type="button" class="mod-reset-btn" title="Reset H${h}: ${d.tip}">H${h} ${d.text}</button>`;
       const b = wrap.querySelector("button");
       st.valueChangedEvent.addListener(v => { b.classList.toggle("fired", v > 0.5); if (v > 0.5) d.run(h); });
@@ -1621,7 +1645,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Buttons builder
   function makeBtn(slot, container, jcol) {
     const p = PARAMS.find(x => x.slot === slot), s = paramMap.get(p.id);
-    const wrap = document.createElement("div"); wrap.className = "pill-ctrl";
+    const wrap = document.createElement("div"); wrap.className = "pill-ctrl"; wrap.dataset.param = p.id;
     wrap.innerHTML = `<span class="cc-badge" style="top:-8px;right:0;">CC ${p.cc}</span><button class="pill-btn" style="--jcol:${jcol}"><span class="jewel"></span><span>${p.type === "stepped" ? p.labels[s.getScaledValue()] : p.name}</span></button>`;
     container.appendChild(wrap);
     const btn = wrap.querySelector("button");
@@ -1935,11 +1959,52 @@ document.addEventListener("DOMContentLoaded", () => {
   function fitStage() {
     const w = stage.offsetWidth || 1180;
     const h = stage.offsetHeight || 960;
-    const s = Math.max(0.45, Math.min(2.0, Math.min((window.innerWidth - 20) / w, (window.innerHeight - 54) / h)));
+    const room = plugin ? [0, 0] : [20, 54];   // the browser's utility bar
+    const s = Math.max(0.45, Math.min(2.0, Math.min((window.innerWidth - room[0]) / w, (window.innerHeight - room[1]) / h)));
     stage.style.transform = `scale(${s.toFixed(3)})`;
   }
   window.addEventListener("resize", fitStage);
   fitStage();
+
+  // In the plugin: every control above is linked to its parameter (Parameters.h), so the host,
+  // MIDI and saved projects move the page, and the page moves them.
+  if (plugin) {
+    // F1 to F6, B1 to B3 and Type show one mode at a time, and each mode has its own parameters.
+    const MODE_PARAMS = {
+      rev:  ["rev_size", "rev_decay", "rev_predelay", "rev_tone", "rev_shim", "rev_amt", "rev_wet_on", "rev_freeze", "rev_route", "rev_type"],
+      dly:  ["dly_time", "dly_feedback", "dly_pingpong", "dly_damping", "dly_flutter", "dly_amt", "dly_wet_on", "dly_hold", "dly_sync", "dly_div"],
+      slip: ["slip_time", "slip_feedback", "slip_pitch", "slip_tone", "slip_harmony", "slip_amt", "slip_wet_on", "slip_hold", "slip_direction", "slip_interval"]
+    };
+    const slotEls = SHARED_SLOT_IDS.map(id => document.querySelector(`[data-param="${id}"]`));
+    const tagSlots = () => slotEls.forEach((el, i) => plugin.tag(MODE_PARAMS[preMode][i], el));
+    PRE_MODE_ORDER.forEach(mode => SHARED_SLOT_IDS.forEach((slot, i) => {
+      const shown = paramMap.get(slot);
+      plugin.link(MODE_PARAMS[mode][i], {
+        getNormalisedValue: () => bankNorms[mode][slot],
+        // The mode on screen moves its control; another mode's value waits in its bank.
+        setNormalisedValue: v => { if (mode === preMode) shown.setNormalisedValue(v); else bankNorms[mode][slot] = v; },
+        valueChangedEvent: { addListener: fn => shown.valueChangedEvent.addListener(() => { if (mode === preMode) fn(); }) }
+      });
+    }));
+
+    PARAMS.filter(p => !SHARED_SLOT_IDS.includes(p.id)).forEach(p => plugin.link(p.id, paramMap.get(p.id)));
+    modeState.valueChangedEvent.addListener(tagSlots);
+    tagSlots();
+
+    MOD_TARGETS.forEach(id => plugin.link(modParam(id), {
+      getNormalisedValue: () => (modAtt.get(id) + 1) / 2,
+      setNormalisedValue: v => setModAtt(id, v * 2 - 1),
+      valueChangedEvent: { addListener: fn => modListeners.get(id).add(fn) }
+    }));
+
+    const slider = el => ({
+      getNormalisedValue: () => (el.value - el.min) / (el.max - el.min),
+      setNormalisedValue: v => { el.value = Number(el.min) + v * (el.max - el.min); el.dispatchEvent(new Event("input")); },
+      valueChangedEvent: { addListener: fn => el.addEventListener("input", fn) }
+    });
+    plugin.link("lorenz_speed", slider(speedInput));
+    plugin.link("cap_mix", slider(capMixInput));
+  }
 
   document.getElementById("btnDownload").onclick = () => {
     const clone = document.documentElement.cloneNode(true);
