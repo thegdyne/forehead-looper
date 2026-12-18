@@ -12,6 +12,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
   `Capsule`, `window.plugin.onLive` on the page.
 - A capsule can give its tail (`tailSeconds`) and list controls a project doesn't save
   (`notSaved`).
+- MIDI: a capsule can have several parameters share a CC, picked by a stepped parameter
+  (`midiShared`, `midiSelector`).
+- A capsule can take the host's tempo (`setTempo`).
+- Library: Time Looper's reverbs, in `source/library/timelooper/`.
 - UI: right-clicking a control opens the MIDI menu without also moving it.
 
 ## 0.2.0

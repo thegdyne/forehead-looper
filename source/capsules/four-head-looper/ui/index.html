@@ -549,7 +549,7 @@
               <input type="range" id="capMix" min="0" max="1" step="0.01" value="1">
               <span id="capMixVal" style="width:28px;text-align:right;font-size:7.5px;font-family:ui-monospace,monospace;color:var(--amber);font-variant-numeric:tabular-nums;">100%</span>
             </div>
-            <button class="mod-reset-btn" id="btnCapReset" title="Discharge and zero all 4 capacitors and active Brownian bursts">Cap Reset</button>
+            <button class="mod-reset-btn" id="btnCapReset" data-param="cap_reset" style="position:relative;" title="Discharge and zero all 4 capacitors and active Brownian bursts">Cap Reset</button>
           </div>
           <div class="cap-grid" id="capBankGrid"></div>
         </div>
@@ -790,7 +790,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Input level (shown in the plugin) and Clear: no CC until one is learned
     { id: "input_level", name: "Input", slot: "in", type: "float", min: -24, max: 24, def: 0, unit: "dB", kind: "continuous", cc: null },
-    { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null }
+    { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
+
+    // Capacitors: fire one, or empty them all
+    { id: "cap_trig_1", name: "C1 Trig", slot: "ct1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
+    { id: "cap_trig_2", name: "C2 Trig", slot: "ct2", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
+    { id: "cap_trig_3", name: "C3 Trig", slot: "ct3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
+    { id: "cap_trig_4", name: "C4 Trig", slot: "ct4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
+    { id: "cap_reset", name: "Cap Reset", slot: "cr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null }
   ];
 
   const paramMap = new Map();
@@ -872,8 +879,15 @@ document.addEventListener("DOMContentLoaded", () => {
   let rhoEff = 28.0;
   let burstSum = 0.0;
 
+  // Presses a trigger parameter
+  function pulse(id) {
+    const s = paramMap.get(id);
+    s.setNormalisedValue(1);
+    setTimeout(() => s.setNormalisedValue(0), 140);
+  }
+
   function fireFSUBurst(h) {
-    if (plugin) return;   // no capacitors in the plugin yet
+    if (plugin) { pulse(`cap_trig_${h + 1}`); return; }   // the capacitors are in the plugin
     capCharge[h] = 0;
     burstLevel[h] = 1.0;
     fsuFlash[h] = 18;
@@ -896,6 +910,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function resetAllCapacitors() {
+    if (plugin) { pulse("cap_reset"); return; }
     for (let h = 0; h < 4; h++) {
       capCharge[h] = 0;
       burstLevel[h] = 0;
@@ -1056,7 +1071,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getModulatedParam(id) {
     const base = paramMap.get(id).getScaledValue();
-    if (plugin && SHARED_SLOT_IDS.includes(id)) return base;   // no effects in the plugin yet, so nothing moves them
     const def = paramMap.get(id).def;
     const att = modAtt.get(id) || 0;
     const src = qVals[HARDWIRED_SOURCE[id] ?? 0];
@@ -1125,7 +1139,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const divIdx = preMode === "dly" ? paramMap.get("rev_type").getScaledValue() : Math.round(bankNorms.dly.rev_type * 4);
       const mult = DLY_DIV_MULT[Math.max(0, Math.min(4, divIdx))] || 0.5;
       const quarterMs = 60000 / Math.max(40, Math.min(240, bpm));
-      return Math.max(20, Math.min(1500, quarterMs * mult));
+      return Math.max(20, Math.min(3000, quarterMs * mult));
     }
     return preMode === "dly" ? getModulatedParam("rev_size") : (20 + bankNorms.dly.rev_size * 1480);
   }
@@ -1649,7 +1663,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <span class="cap-pct">0%</span>
         <span class="cap-state">CHG</span>
       </div>
-      <button type="button" class="cap-trig-btn" title="Manually trigger Head ${h+1} FSU burst">TRIG</button>
+      <button type="button" class="cap-trig-btn" data-param="cap_trig_${h+1}" style="position:relative;" title="Manually trigger Head ${h+1} FSU burst">TRIG</button>
     `;
     capBankGrid.appendChild(col);
     capTubeEls.push(col.querySelector(".cap-tube"));
@@ -1708,7 +1722,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const btn = wrap.querySelector("button");
     const sync = () => {
       const v = s.getScaledValue();
-      btn.querySelector("span:last-child").textContent = p.type === "stepped" ? p.labels[v] : p.name;
+      if (!plugin || p.id !== "rec_toggle") btn.querySelector("span:last-child").textContent = p.type === "stepped" ? p.labels[v] : p.name;
       btn.classList.toggle("active", p.type === "stepped" ? v > 0 : v > 0.5);
     };
     sync();
@@ -1823,8 +1837,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const lCanvas = document.getElementById("lorenzCanvas");
   const lCtx = lCanvas.getContext("2d");
   function renderLorenz() {
-    stepBrownianRelease();
-    if (plugin) followLorenz(); else stepLorenz(lorenzSpeed);
+    if (plugin) {
+      for (let h = 0; h < 4; h++) if (fsuFlash[h] > 0) fsuFlash[h]--;
+      burstSum = burstLevel.reduce((sum, b) => sum + b, 0);
+      followLorenz();
+    } else {
+      stepBrownianRelease();
+      stepLorenz(lorenzSpeed);
+    }
 
     const W = lCanvas.width, H = lCanvas.height;
     const px = W * 0.5 + (lx / 28.0) * (W * 0.42);
@@ -2090,9 +2110,14 @@ document.addEventListener("DOMContentLoaded", () => {
     plugin.link("lorenz_speed", slider(speedInput));
     plugin.link("cap_mix", slider(capMixInput));
 
+    bpmInput.disabled = true;   // it shows the host's tempo
+    bpmInput.parentElement.title = "The host's tempo, for a synced delay";
+
     // The real loop and input, from the plugin (Capsule.h, live).
     const bars = [...document.querySelectorAll("#inputMeter i")], clipLight = document.getElementById("clipLight");
     const level = [0, 0];
+    const recLabel = document.querySelector('[data-param="rec_toggle"] .pill-btn span:last-child');
+    recLabel.parentElement.title = "Record a loop, then set its length; after that, overdub on and off";
     let clipUntil = 0;
     plugin.onLive((live, changed) => {
       if (changed.includes("input")) live.input.forEach((peak, i) => {
@@ -2101,6 +2126,20 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       loopState = live.state[0];
       lorenzAt = live.lorenz;
+      rhoEff = live.rho[0];
+      for (let h = 0; h < 4; h++) {
+        if (live.burst[h] > burstLevel[h] + 0.3) fsuFlash[h] = 18;   // it has just fired
+        capCharge[h] = live.charge[h];
+        burstLevel[h] = live.burst[h];
+        [brownWalk[h].pos, brownWalk[h].size, brownWalk[h].pitch, brownWalk[h].pan] = live.thrown.slice(h * 4, h * 4 + 4);
+      }
+      // REC says what the next press does.
+      recLabel.textContent = ["REC", "SET LOOP", "OVERDUB", "STOP DUB"][loopState];
+      if (changed.includes("tempo")) {
+        bpm = live.tempo[0];
+        bpmInput.value = Math.round(bpm * 10) / 10;
+        updateModeReadout();
+      }
       [recordedSec, sampleRate] = live.length;
       live.heads.forEach((at, h) => { phases[h] = at; headPlaying[h] = live.playing[h] > 0.5; });
       if (changed.includes("wave")) wavePeaks.set(live.wave);

@@ -162,6 +162,88 @@ const std::atomic<float>& raw (juce::AudioProcessorValueTreeState& state, const 
 }
 }
 
+namespace
+{
+// What a capsule may have besides read, prepare and process:
+//   static constexpr double tailSeconds            how long it sounds after its input stops
+//   static constexpr std::array<const char*> notSaved   controls a project doesn't save
+//   static constexpr midiSelector, midiShared      controls that share a CC: midiShared has lists of
+//                                                  parameter ids, and midiSelector (a stepped
+//                                                  parameter) says which of each list a CC moves
+//   void setTempo (beats per minute)               the host's tempo, before each process
+//   void live (out)                                calls out (name, span of floats) for its page
+template <typename C>
+concept HasTail = requires { { C::tailSeconds } -> std::convertible_to<double>; };
+template <typename C>
+concept HasUnsaved = requires { C::notSaved.begin(); };
+template <typename C>
+concept SharesMidi = requires { C::midiShared.begin(); C::midiSelector->id; };
+template <typename C>
+concept TakesTempo = requires (C& c) { c.setTempo (120.0); };
+template <typename C>
+concept ShowsLive = requires (C& c) { c.live ([] (const char*, std::span<const float>) {}); };
+
+template <typename C>
+constexpr double tailOf()
+{
+    if constexpr (HasTail<C>)
+        return C::tailSeconds;
+    else
+        return 0.0;
+}
+
+template <typename C>
+bool savedIn (const juce::String& id)
+{
+    if constexpr (HasUnsaved<C>)
+        return std::none_of (C::notSaved.begin(), C::notSaved.end(), [&] (const char* other) { return id == other; });
+    else
+        return juce::ignoreUnused (id), true;
+}
+
+template <typename C, typename IndexOf>
+const void* shareMidi (std::vector<std::vector<int>>& targets, IndexOf&& indexOf)
+{
+    if constexpr (SharesMidi<C>)
+    {
+        for (const auto& list : C::midiShared)
+        {
+            std::vector<int> indices;
+            for (const auto* id : list)
+                indices.push_back (indexOf (id));
+            for (const auto index : indices)
+                targets[static_cast<std::size_t> (index)] = indices;
+        }
+        return C::midiSelector;
+    }
+    else
+        return juce::ignoreUnused (targets, indexOf), nullptr;
+}
+
+template <typename C>
+void passTempo (C& c, juce::AudioPlayHead* playHead) noexcept
+{
+    if constexpr (TakesTempo<C>)
+    {
+        if (playHead != nullptr)
+            if (const auto position = playHead->getPosition())
+                if (const auto tempo = position->getBpm())
+                    c.setTempo (*tempo);
+    }
+    else
+        juce::ignoreUnused (c, playHead);
+}
+
+template <typename C>
+void collectLive (C& c, PluginProcessor::LiveValues& values)
+{
+    if constexpr (ShowsLive<C>)
+        c.live ([&] (const char* name, std::span<const float> list) { values.emplace_back (name, std::vector<float> (list.begin(), list.end())); });
+    else
+        juce::ignoreUnused (c, values);
+}
+}
+
 PluginProcessor::PluginProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
@@ -176,6 +258,8 @@ PluginProcessor::PluginProcessor()
         add (p);
     for (const auto* p : capsule::param::bools)
         add (p);
+    sharedTargets.resize (static_cast<std::size_t> (getParameters().size()));
+    sharedSelector = shareMidi<capsule::Capsule> (sharedTargets, [this] (const char* id) { return parameterIndex (id); });
     startTimer (10);
 }
 
@@ -341,7 +425,14 @@ void PluginProcessor::receiveMidi (const juce::MidiBuffer& midi) noexcept
             learn.handle (
                 meta.data[0] & 0x0f, meta.data[1] & 0x7f, meta.data[2] & 0x7f,
                 [&] (int index) { return all.getUnchecked (index)->getValue(); },
-                [&] (int index, float value) { setFromAudioThread (*all.getUnchecked (index), value); });
+                [&] (int index, float position) { setFromAudioThread (*all.getUnchecked (index), position); },
+                [&] (int index) {
+                    const auto& shared = sharedTargets[static_cast<std::size_t> (index)];
+                    if (shared.empty())
+                        return index;
+                    const auto at = std::clamp (juce::roundToInt (value (sharedSelector)), 0, static_cast<int> (shared.size()) - 1);
+                    return shared[static_cast<std::size_t> (at)];
+                });
 }
 
 PluginProcessor::~PluginProcessor() = default;
@@ -376,47 +467,6 @@ bool PluginProcessor::isMidiEffect() const
    #else
     return false;
    #endif
-}
-
-namespace
-{
-// What a capsule may have besides read, prepare and process:
-//   static constexpr double tailSeconds            how long it sounds after its input stops
-//   static constexpr std::array<const char*> notSaved   controls a project doesn't save
-//   void live (out)                                calls out (name, span of floats) for its page
-template <typename C>
-concept HasTail = requires { { C::tailSeconds } -> std::convertible_to<double>; };
-template <typename C>
-concept HasUnsaved = requires { C::notSaved.begin(); };
-template <typename C>
-concept ShowsLive = requires (C& c) { c.live ([] (const char*, std::span<const float>) {}); };
-
-template <typename C>
-constexpr double tailOf()
-{
-    if constexpr (HasTail<C>)
-        return C::tailSeconds;
-    else
-        return 0.0;
-}
-
-template <typename C>
-bool savedIn (const juce::String& id)
-{
-    if constexpr (HasUnsaved<C>)
-        return std::none_of (C::notSaved.begin(), C::notSaved.end(), [&] (const char* other) { return id == other; });
-    else
-        return juce::ignoreUnused (id), true;
-}
-
-template <typename C>
-void collectLive (C& c, PluginProcessor::LiveValues& values)
-{
-    if constexpr (ShowsLive<C>)
-        c.live ([&] (const char* name, std::span<const float> list) { values.emplace_back (name, std::vector<float> (list.begin(), list.end())); });
-    else
-        juce::ignoreUnused (c, values);
-}
 }
 
 double PluginProcessor::getTailLengthSeconds() const { return tailOf<capsule::Capsule>(); }
@@ -491,6 +541,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (getTotalNumInputChannels() == 1)
         buffer.copyFrom (1, 0, buffer, 0, 0, samples);
 
+    passTempo (dsp, getPlayHead());
     dsp.process (left, right, samples, capsule::Capsule::read (getter()));
 }
 

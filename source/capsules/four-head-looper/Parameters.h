@@ -108,6 +108,11 @@ inline constexpr params::BoolParameter resetMods2 { "reset_mods_2", "H2 Reset Mo
 inline constexpr params::BoolParameter resetMods3 { "reset_mods_3", "H3 Reset Mods", false, 1 };
 inline constexpr params::BoolParameter resetMods4 { "reset_mods_4", "H4 Reset Mods", false, 1 };
 inline constexpr params::BoolParameter clearLoop { "clear_loop", "Clear", false, 1 };
+inline constexpr params::BoolParameter capTrig1 { "cap_trig_1", "C1 Trig", false, 1 };
+inline constexpr params::BoolParameter capTrig2 { "cap_trig_2", "C2 Trig", false, 1 };
+inline constexpr params::BoolParameter capTrig3 { "cap_trig_3", "C3 Trig", false, 1 };
+inline constexpr params::BoolParameter capTrig4 { "cap_trig_4", "C4 Trig", false, 1 };
+inline constexpr params::BoolParameter capReset { "cap_reset", "Cap Reset", false, 1 };
 
 // Host parameter order: floats, then stepped, then bools.
 inline constexpr std::array floats {
@@ -132,6 +137,7 @@ inline constexpr std::array bools {
     &head1Loop, &head2Loop, &head3Loop, &head4Loop, &recToggle, &markHead2,
     &markHead3, &markHead4, &trigHead1, &trigHead2, &trigHead3, &trigHead4,
     &resetKnobs1, &resetKnobs2, &resetKnobs3, &resetKnobs4, &resetMods1, &resetMods2,
-    &resetMods3, &resetMods4, &clearLoop,
+    &resetMods3, &resetMods4, &clearLoop, &capTrig1, &capTrig2,
+    &capTrig3, &capTrig4, &capReset,
 };
 }

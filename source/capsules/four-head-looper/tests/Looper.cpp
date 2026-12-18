@@ -23,6 +23,7 @@ struct Rig
         for (auto& head : settings.loop.heads)
             head = { 0.0f, 1.0f, 0.0f, 1.0f, false, false };
         settings.loop.heads[0].loop = true;
+        settings.capacitors.reset = true;   // held: no bursts
         capsule.prepare (rate, settings);
     }
 
@@ -352,6 +353,9 @@ TEST_CASE ("Looper: the loop survives a prepare at the same rate", "[capsule][lo
 TEST_CASE ("Looper: in the plugin, with the input from the host and REC from a MIDI button", "[capsule][looper]")
 {
     PluginProcessor plugin;
+    for (auto* p : plugin.getParameters())
+        if (dynamic_cast<juce::RangedAudioParameter*> (p)->getParameterID() == "rev_amt")
+            p->setValueNotifyingHost (0.0f);
     plugin.prepareToPlay (rate, 480);
     CHECK (plugin.getTailLengthSeconds() > 1.0e9);
     juce::AudioBuffer<float> audio (2, 480);

@@ -101,6 +101,11 @@
     {"id": "reset_mods_2", "name": "H2 Reset Mods", "kind": "trigger", "cc": 109, "reaction": "momentary"},
     {"id": "reset_mods_3", "name": "H3 Reset Mods", "kind": "trigger", "cc": 110, "reaction": "momentary"},
     {"id": "reset_mods_4", "name": "H4 Reset Mods", "kind": "trigger", "cc": 111, "reaction": "momentary"},
-    {"id": "clear_loop", "name": "Clear", "kind": "trigger", "cc": null, "reaction": "momentary"}
+    {"id": "clear_loop", "name": "Clear", "kind": "trigger", "cc": null, "reaction": "momentary"},
+    {"id": "cap_trig_1", "name": "C1 Trig", "kind": "trigger", "cc": null, "reaction": "momentary"},
+    {"id": "cap_trig_2", "name": "C2 Trig", "kind": "trigger", "cc": null, "reaction": "momentary"},
+    {"id": "cap_trig_3", "name": "C3 Trig", "kind": "trigger", "cc": null, "reaction": "momentary"},
+    {"id": "cap_trig_4", "name": "C4 Trig", "kind": "trigger", "cc": null, "reaction": "momentary"},
+    {"id": "cap_reset", "name": "Cap Reset", "kind": "trigger", "cc": null, "reaction": "momentary"}
   ]
 }

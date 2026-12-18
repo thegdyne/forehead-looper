@@ -11,16 +11,23 @@ class Lorenz
 {
 public:
     // Speed 1 is the v25 mock-up's: 0.72 of the attractor's own time units a second.
-    void advance (double seconds, double speed) noexcept
+    // rho is 28 at rest; more makes it wilder.
+    void advance (double seconds, double speed, double rho = 28.0) noexcept
     {
         const auto step = seconds * speed * 0.72;
         const auto dx = 10.0 * (y - x);
-        const auto dy = x * (28.0 - z) - y;
+        const auto dy = x * (rho - z) - y;
         const auto dz = x * y - (8.0 / 3.0) * z;
         // The attractor stays well inside these. They keep a bad step from running away.
         x = std::clamp (x + dx * step, -60.0, 60.0);
         y = std::clamp (y + dy * step, -60.0, 60.0);
-        z = std::clamp (z + dz * step, 0.0, 80.0);
+        z = std::clamp (z + dz * step, 0.0, 100.0);
+    }
+
+    void kick (double alongX, double alongY) noexcept
+    {
+        x += alongX;
+        y += alongY;
     }
 
     // Q1 to Q4, each -1 to 1. The page works them out the same way from position().

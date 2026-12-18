@@ -121,24 +121,34 @@ public:
                      std::memory_order_relaxed);
     }
 
-    // One sample in, the sum of the heads out.
-    Frame process (float in) noexcept
+    // Each sample: play, then record. The sum of the heads, each put through
+    // shape (head's number, sample, whether it has just reached the end of its window)...
+    template <typename Shape>
+    Frame play (Shape&& shape) noexcept
     {
         Frame out;
         if (length > 0)
-            for (auto& head : heads)
+            for (std::size_t h = 0; h < heads.size(); ++h)
             {
-                const auto sample = render (head);
+                auto& head = heads[h];
+                head.wentRound = false;
+                const auto played = render (head);
+                const auto sample = shape (h, played, head.wentRound);
                 head.left += (head.leftTarget - head.left) * glide;
                 head.right += (head.rightTarget - head.right) * glide;
                 out.left += sample * head.left;
                 out.right += sample * head.right;
             }
+        return out;
+    }
+
+    // ...and what goes into the loop, if REC is on.
+    void record (float in) noexcept
+    {
         write (in);
         before[static_cast<std::size_t> (beforeIndex)] = in;
         if (++beforeIndex == margin)
             beforeIndex = 0;
-        return out;
     }
 
     // After a block's samples: what the page draws.
@@ -196,6 +206,7 @@ private:
         float target = 0.0f, gain = 0.0f;
         float leftTarget = 1.0f, rightTarget = 1.0f, left = 1.0f, right = 1.0f;
         bool loops = false;
+        bool wentRound = false;
         // The place it is fading away from.
         bool leaving = false;
         double leavingAt = 0.0;
@@ -332,6 +343,7 @@ private:
         const bool backwards = head.step < 0.0;
         const bool past = backwards ? head.at <= head.start + reach - 1.0 : head.at >= head.end - reach;
         const bool outside = backwards ? head.at > head.end + reach : head.at < head.start - reach;
+        head.wentRound = past;
         if (past && !head.loops)
             moveTo (head, head.at, false, head.fade);
         else if (past)
@@ -382,16 +394,25 @@ private:
         {
             const auto add = in * dub;
             auto& sample = buffer[static_cast<std::size_t> (margin + writeAt)];
-            sample += add;
+            layer (sample, add);
             notePeak (writeAt, std::abs (sample), false);
             // The margins are the loop going on past its ends.
             if (writeAt < margin)
-                buffer[static_cast<std::size_t> (margin + length + writeAt)] += add;
+                layer (buffer[static_cast<std::size_t> (margin + length + writeAt)], add);
             if (writeAt >= length - margin)
-                buffer[static_cast<std::size_t> (margin + writeAt - length)] += add;
+                layer (buffer[static_cast<std::size_t> (margin + writeAt - length)], add);
         }
         if (++writeAt == length)
             writeAt = 0;
+    }
+
+    // Adds to the loop. Untouched up to 0 dB, then bent so it never passes +6 dB: an overdub can
+    // include the loop's own echoes, which would otherwise grow on every pass.
+    static void layer (float& sample, float add) noexcept
+    {
+        sample += add;
+        if (const auto size = std::abs (sample); size > 1.0f)
+            sample = std::copysign (1.0f + std::tanh (size - 1.0f), sample);
     }
 
     void notePeak (int at, float value, bool fresh) noexcept

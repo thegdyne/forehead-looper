@@ -47,12 +47,16 @@ optional `notSaved` list (a record button, triggers) are neither saved nor loade
 
 ## Four Head Looper
 
-`Capsule::process`: Input (-24 to +24 dB), then the meter's peaks, then the loop, then In/Buf
-between the input and the loop. `Looper.h` has the loop (mono, up to 300 s, allocated in
+`Capsule::process`: Input (-24 to +24 dB), then the meter's peaks, then the loop, then the
+effects, which hear the input and the loop, then In/Buf between the input and the loop with the
+effects added on top. What is recorded is the input plus the effects. `Effects.h` has REV (Time
+Looper's Dattorro, `source/library/timelooper/`, run at its own 62,500 ticks a second), DLY and
+SLIP; all three always run. `Looper.h` has the loop (mono, up to 300 s, allocated in
 `prepare`, kept when the rate doesn't change) and its four heads; its opening comment says how
 REC, overdub, Clear, Loop and Trig behave. `Lorenz.h` is the four modulation sources, run in audio
-time; `Capsule::modulated` adds them to the heads' controls every 32 samples. REV, DLY, SLIP (and
-the modulation of F1 to F6), the capacitors and the Mark buttons are parameters with no DSP behind them yet. The loop's audio is not saved.
+time; `Capsule::modulated` and `modulatedEffects` add them to the heads' controls and to F1 to F6
+every 32 samples. `Capacitors.h` is the four capacitors, which shape each head inside
+`Looper::play`. The Mark buttons are parameters with no DSP behind them yet. The loop's audio is not saved.
 
 ## MIDI
 
@@ -60,6 +64,10 @@ the modulation of F1 to F6), the capacitors and the Mark buttons are parameters 
 `MidiMapData.inc`) and the learned mappings, published to the audio thread as one bit mask of
 controls per channel and CC. `PluginProcessor` owns it, calls `handle` for each CC on the
 audio thread, and `takeLearned` on a 10 ms message-thread timer.
+
+A capsule whose page shows one control for several parameters lists them in `midiShared`, with the
+stepped parameter that picks between them in `midiSelector`: a CC for any of them then moves the
+one that is picked. A capsule with `setTempo` is given the host's tempo before each `process`.
 
 ## UI
 

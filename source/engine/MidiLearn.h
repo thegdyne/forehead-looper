@@ -6,6 +6,7 @@
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <span>
 #include <utility>
@@ -183,9 +184,10 @@ public:
 
     //==============================================================================
     // Audio thread: one CC, in the order they arrive. current (target) is the control's
-    // value 0..1; set (target, value 0..1) changes it. channel 0..15.
-    template <typename Current, typename Set>
-    void handle (int channel, int controller, int value, Current&& current, Set&& set) noexcept
+    // value 0..1; set (target, value 0..1) changes it. channel 0..15. follow (target), if given,
+    // is the control to move in that one's place.
+    template <typename Current, typename Set, typename Follow = std::identity>
+    void handle (int channel, int controller, int value, Current&& current, Set&& set, Follow&& follow = {}) noexcept
     {
         if (channel < 0 || channel >= midiChannels || controller < 0 || controller >= midiControllers)
             return;
@@ -214,14 +216,14 @@ public:
             {
                 const auto target = static_cast<int> (word * 64) + std::countr_zero (mask);
                 mask &= mask - 1;
-                move (target, v, before, current, set);
+                move (follow (target), v, before, current, set);
             }
         }
         if (anyLearned)
             return;
         if (const auto target = defaultTarget[static_cast<std::size_t> (controller)];
             target >= 0 && (learnedTargets[wordOf (target)].load (std::memory_order_acquire) & bit (target)) == 0)
-            move (target, v, before, current, set);
+            move (follow (target), v, before, current, set);
     }
 
 private:

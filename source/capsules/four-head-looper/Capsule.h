@@ -1,14 +1,19 @@
 #pragma once
 
+#include "Capacitors.h"
+#include "Effects.h"
 #include "Looper.h"
 #include "Lorenz.h"
 #include "Parameters.h"
 #include <limits>
+#include <tuple>
+#include <type_traits>
 
-// Four Head Looper. Input level, the loop and its four heads (Looper.h), the Lorenz modulation of
-// the heads (Lorenz.h), and the In/Buf mix. The page (ui/index.html) is the v25 mock-up with an
-// input meter. Its effects (REV, DLY, SLIP), so F1 to F6's modulation too, and the capacitors are
-// on the page but make no sound yet.
+// Four Head Looper. Input level, the loop and its four heads (Looper.h), the effects (Effects.h),
+// the Lorenz modulation of the heads and of F1 to F6 (Lorenz.h), and the In/Buf mix. The effects
+// hear the input and the loop, are added on top of the mix, and are recorded into the loop with
+// the input. Each head has a capacitor (Capacitors.h). The page (ui/index.html) is the v25 mock-up
+// with an input meter. Its Mark buttons do nothing yet.
 namespace capsule
 {
 // The window's opening size, 0.8 of the page's stage (1180 x 980): the page scales itself to fit.
@@ -28,6 +33,9 @@ struct Settings
     Looper::Settings loop;
     float lorenzSpeed = 0.85f;
     std::array<HeadModulation, Looper::headCount> modulation {};
+    Effects::Settings effects;
+    std::array<float, Effects::faderCount> faderModulation {};   // of the mode that is on
+    Capacitors::Settings capacitors;
 };
 
 class Capsule
@@ -42,7 +50,24 @@ public:
         param::trigHead1.id, param::trigHead2.id, param::trigHead3.id, param::trigHead4.id,
         param::resetKnobs1.id, param::resetKnobs2.id, param::resetKnobs3.id, param::resetKnobs4.id,
         param::resetMods1.id, param::resetMods2.id, param::resetMods3.id, param::resetMods4.id,
+        param::capTrig1.id, param::capTrig2.id, param::capTrig3.id, param::capTrig4.id, param::capReset.id,
     };
+
+    // One control on the page, three parameters: a CC for any of them moves the one whose mode is
+    // on, so F1 to F6, B1 to B3 and Type always do what the page shows.
+    static constexpr const params::SteppedParameter* midiSelector = &param::preMode;
+    static constexpr std::array<std::array<const char*, Effects::modeCount>, 10> midiShared { {
+        { param::revSize.id, param::dlyTime.id, param::slipTime.id },
+        { param::revDecay.id, param::dlyFeedback.id, param::slipFeedback.id },
+        { param::revPredelay.id, param::dlyPingpong.id, param::slipPitch.id },
+        { param::revTone.id, param::dlyDamping.id, param::slipTone.id },
+        { param::revShim.id, param::dlyFlutter.id, param::slipHarmony.id },
+        { param::revAmt.id, param::dlyAmt.id, param::slipAmt.id },
+        { param::revWetOn.id, param::dlyWetOn.id, param::slipWetOn.id },
+        { param::revFreeze.id, param::dlyHold.id, param::slipHold.id },
+        { param::revRoute.id, param::dlySync.id, param::slipDirection.id },
+        { param::revType.id, param::dlyDiv.id, param::slipInterval.id },
+    } };
 
     template <typename Get>
     static Settings read (Get&& get) noexcept
@@ -58,6 +83,21 @@ public:
         const auto modulation = [&] (const auto& pos, const auto& size, const auto& pitch, const auto& vol, const auto& pan) {
             return HeadModulation { amount (pos), amount (size), amount (pitch), amount (vol), amount (pan) };
         };
+        const auto index = [&] (const auto& stepped) { return static_cast<int> (std::lround (get (stepped))); };
+        const auto isOn = [&] (const auto& button) { return get (button) >= 0.5f; };
+        Effects::Settings fx;
+        fx.mode = static_cast<std::size_t> (std::clamp (index (param::preMode), 0, static_cast<int> (Effects::modeCount) - 1));
+        for (std::size_t m = 0; m < Effects::modeCount; ++m)
+            for (std::size_t f = 0; f < Effects::faderCount; ++f)
+                fx.faders[m][f] = get (*faders[m][f]);
+        fx.on = { isOn (param::revWetOn), isOn (param::dlyWetOn), isOn (param::slipWetOn) };
+        fx.hold = { isOn (param::revFreeze), isOn (param::dlyHold), isOn (param::slipHold) };
+        fx.revRoute = index (param::revRoute);
+        fx.revType = index (param::revType);
+        fx.dlySync = index (param::dlySync) > 0;
+        fx.dlyDivision = index (param::dlyDiv);
+        fx.slipDirection = index (param::slipDirection);
+        fx.slipInterval = index (param::slipInterval);
         using namespace param;
         return {
             get (inputLevel),
@@ -72,7 +112,10 @@ public:
             { modulation (modHead1Pos, modHead1Size, modHead1Pitch, modHead1Vol, modHead1Pan),
               modulation (modHead2Pos, modHead2Size, modHead2Pitch, modHead2Vol, modHead2Pan),
               modulation (modHead3Pos, modHead3Size, modHead3Pitch, modHead3Vol, modHead3Pan),
-              modulation (modHead4Pos, modHead4Size, modHead4Pitch, modHead4Vol, modHead4Pan) }
+              modulation (modHead4Pos, modHead4Size, modHead4Pitch, modHead4Vol, modHead4Pan) },
+            fx,
+            { amount (modF1), amount (modF2), amount (modF3), amount (modF4), amount (modF5), amount (modF6) },
+            { { isOn (capTrig1), isOn (capTrig2), isOn (capTrig3), isOn (capTrig4) }, isOn (capReset), get (capMix) / 100.0f }
         };
     }
 
@@ -80,9 +123,22 @@ public:
     {
         rate = sampleRate;
         looper.prepare (sampleRate);
+        effects.prepare (sampleRate);
+        if (std::abs (sampleRate - capacitorRate) > 1.0e-6)
+        {
+            capacitorRate = sampleRate;
+            capacitors.prepare (sampleRate);
+        }
         glide = static_cast<float> (1.0 - std::exp (-1.0 / (0.01 * sampleRate)));
         gain = gainOf (settings);
         mix = settings.mix;
+    }
+
+    // The host's tempo, for a synced delay. Before process.
+    void setTempo (double beatsPerMinute) noexcept
+    {
+        tempo = std::clamp (beatsPerMinute, 40.0, 240.0);
+        shownTempo.store (static_cast<float> (tempo), std::memory_order_relaxed);
     }
 
     // In place, stereo. The loop is mono: both sides of the input go into it.
@@ -95,22 +151,39 @@ public:
             // The modulation moves every 32 samples, under a millisecond.
             if (i % modulationSamples == 0)
             {
-                lorenz.advance (std::min (modulationSamples, samples - i) / rate, settings.lorenzSpeed);
+                const auto seconds = std::min (modulationSamples, samples - i) / rate;
+                capacitors.advance (seconds, settings.capacitors, lorenz);
+                lorenz.advance (seconds, settings.lorenzSpeed, rho());
                 looper.update (modulated (settings));
+                effects.set (modulatedEffects (settings));
             }
             gain += (gainTo - gain) * glide;
             mix += (settings.mix - mix) * glide;
             const auto l = left[i] * gain, r = right[i] * gain;
             peakL = std::max (peakL, std::abs (l));
             peakR = std::max (peakR, std::abs (r));
-            const auto loop = looper.process (0.5f * (l + r));
-            left[i] = l * (1.0f - mix) + loop.left * mix;
-            right[i] = r * (1.0f - mix) + loop.right * mix;
+            const auto mono = 0.5f * (l + r);
+            capacitors.listen (mono);
+            const auto loop = looper.play ([this] (std::size_t h, float sample, bool wentRound) { return capacitors.process (h, sample, wentRound); });
+            const auto [wet, dry] = effects.process ({ l, r }, loop, capacitors.takeSend());
+            looper.record (mono + 0.5f * (wet.left + wet.right));
+            left[i] = dry * (l * (1.0f - mix) + loop.left * mix) + wet.left;
+            right[i] = dry * (r * (1.0f - mix) + loop.right * mix) + wet.right;
         }
         looper.publish();
         const auto position = lorenz.position();
         for (std::size_t i = 0; i < position.size(); ++i)
             lorenzAt[i].store (position[i], std::memory_order_relaxed);
+        shownRho.store (static_cast<float> (rho()), std::memory_order_relaxed);
+        for (std::size_t h = 0; h < Capacitors::count; ++h)
+        {
+            shownCharge[h].store (capacitors.charge (h), std::memory_order_relaxed);
+            shownBurst[h].store (capacitors.burst (h), std::memory_order_relaxed);
+            const auto t = capacitors.thrown (h);
+            const std::array values { t.position, t.size, t.semitones, t.pan };
+            for (std::size_t i = 0; i < values.size(); ++i)
+                shownThrow[h * values.size() + i].store (values[i], std::memory_order_relaxed);
+        }
         raise (inputL, peakL);
         raise (inputR, peakR);
     }
@@ -135,17 +208,58 @@ public:
         }
         out ("heads", at);
         out ("playing", on);
-        // Where the attractor is: x, y, z.
+        // The capacitors: charge and burst, each 0 to 1, and for each head how far its position,
+        // size, pitch and pan are thrown. Then the attractor's rho, and where it is: x, y, z.
+        const auto send = [&] (const char* name, const auto& values) {
+            std::array<float, std::tuple_size_v<std::remove_cvref_t<decltype (values)>>> now {};
+            for (std::size_t i = 0; i < now.size(); ++i)
+                now[i] = values[i].load (std::memory_order_relaxed);
+            out (name, now);
+        };
+        send ("charge", shownCharge);
+        send ("burst", shownBurst);
+        send ("thrown", shownThrow);
+        const std::array rest { shownRho.load (std::memory_order_relaxed) };
+        out ("rho", rest);
         std::array<float, 3> attractor {};
         for (std::size_t i = 0; i < attractor.size(); ++i)
             attractor[i] = lorenzAt[i].load (std::memory_order_relaxed);
         out ("lorenz", attractor);
+        const std::array beats { shownTempo.load (std::memory_order_relaxed) };
+        out ("tempo", beats);
         looper.takeWave (wave);
         out ("wave", wave);
     }
 
 private:
     static constexpr int modulationSamples = 32;
+
+    // F1 to F6 in each mode.
+    static constexpr std::array<std::array<const params::FloatParameter*, Effects::faderCount>, Effects::modeCount> faders { {
+        { &param::revSize, &param::revDecay, &param::revPredelay, &param::revTone, &param::revShim, &param::revAmt },
+        { &param::dlyTime, &param::dlyFeedback, &param::dlyPingpong, &param::dlyDamping, &param::dlyFlutter, &param::dlyAmt },
+        { &param::slipTime, &param::slipFeedback, &param::slipPitch, &param::slipTone, &param::slipHarmony, &param::slipAmt },
+    } };
+
+    static void move (float& value, float amount, float source, float minimum, float maximum) noexcept
+    {
+        if (std::abs (amount) > 0.0f)
+            value = std::clamp (value + source * amount * (maximum - minimum), minimum, maximum);
+    }
+
+    // The effects' controls: F1 to F6 of the mode that is on are moved by Q1, Q2, Q3, Q4, Q1, Q2.
+    Effects::Settings modulatedEffects (const Settings& settings) const noexcept
+    {
+        const auto sources = lorenz.sources();
+        auto moved = settings.effects;
+        moved.tempo = tempo;
+        for (std::size_t f = 0; f < Effects::faderCount; ++f)
+        {
+            const auto& p = *faders[moved.mode][f];
+            move (moved.faders[moved.mode][f], settings.faderModulation[f], sources[f % sources.size()], p.minimum, p.maximum);
+        }
+        return moved;
+    }
 
     // The loop's controls with the modulation added. Each head takes the four sources in turn
     // from its own number: H1's Position is moved by Q1, Size by Q2, Pitch by Q3, Volume and Pan
@@ -155,10 +269,6 @@ private:
         static constexpr std::array positions { &param::head1Pos, &param::head2Pos, &param::head3Pos, &param::head4Pos };
         static constexpr std::array pitches { &param::head1Pitch, &param::head2Pitch, &param::head3Pitch, &param::head4Pitch };
         const auto sources = lorenz.sources();
-        const auto move = [] (float& value, float amount, float source, float minimum, float maximum) {
-            if (std::abs (amount) > 0.0f)
-                value = std::clamp (value + source * amount * (maximum - minimum), minimum, maximum);
-        };
         auto loop = settings.loop;
         for (std::size_t h = 0; h < loop.heads.size(); ++h)
         {
@@ -172,10 +282,21 @@ private:
             move (head.size, by.size, source (1), -1.0f, 1.0f);
             move (head.semitones, by.pitch, source (2), pitches[h]->minimum, pitches[h]->maximum);
             move (head.volume, by.volume, source (3), 0.0f, 1.0f);
-            head.pan = std::clamp (source (3) * by.pan, -1.0f, 1.0f);
+            // A burst adds to wherever the modulation has put them.
+            const auto thrown = capacitors.thrown (h);
+            head.pan = std::clamp (source (3) * by.pan + thrown.pan, -1.0f, 1.0f);
+            if (capacitors.burst (h) > 0.0f)
+            {
+                head.position = std::clamp (head.position + thrown.position, positions[h]->minimum / 100.0f, positions[h]->maximum / 100.0f);
+                head.size = std::clamp (head.size + thrown.size, -1.0f, 1.0f);
+                head.semitones = std::clamp (head.semitones + thrown.semitones, pitches[h]->minimum, pitches[h]->maximum);
+            }
         }
         return loop;
     }
+
+    // The bursts stir the attractor up.
+    double rho() const noexcept { return std::min (48.0, 28.0 + 14.0 * static_cast<double> (capacitors.bursts())); }
 
     static float gainOf (const Settings& s) noexcept { return std::pow (10.0f, s.inputDb / 20.0f); }
     static void raise (std::atomic<float>& peak, float value) noexcept
@@ -186,6 +307,14 @@ private:
 
     Looper looper;
     Lorenz lorenz;
+    Effects effects;
+    Capacitors capacitors;
+    double capacitorRate = 0.0;
+    std::array<std::atomic<float>, Capacitors::count> shownCharge {}, shownBurst {};
+    std::array<std::atomic<float>, Capacitors::count * 4> shownThrow {};
+    std::atomic<float> shownRho { 28.0f };
+    double tempo = 120.0;
+    std::atomic<float> shownTempo { 120.0f };
     double rate = 48000.0;
     float glide = 1.0f, gain = 1.0f, mix = 1.0f;
     std::atomic<float> inputL { 0.0f }, inputR { 0.0f };
