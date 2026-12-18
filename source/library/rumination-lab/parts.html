@@ -23,7 +23,7 @@
   <header><div class="subbrand">Rumination Lab</div><div class="nameplate">Parts</div></header>
   <section><h2>Lab.knob</h2><div class="row" id="knobs"></div></section>
   <section><h2>Lab.amount</h2><div class="row" id="amounts"></div></section>
-  <section><h2>Lab.pill</h2><div class="row" id="pills"></div></section>
+  <section><h2>Lab.button</h2><div class="row" id="pills"></div></section>
   <section><h2>Lab.fader</h2><div class="row tall" id="faders"></div></section>
   <section class="wide"><h2>Lab.capacitor (press TRIG)</h2><div class="row" id="valves"></div></section>
   <section><h2>Lab.lorenz</h2><div class="row"><div class="lorenz-scope-wrap"><canvas id="scope" width="368" height="212" style="width:184px;height:106px;display:block"></canvas></div></div></section>
@@ -33,23 +33,25 @@
 </main>
 <script>
   const put = (id, part) => document.getElementById(id).appendChild(part.el);
-  const level = Lab.control({ def: 0.6 }), pitch = Lab.control({ min: -12, max: 12, def: 0 }), depth = Lab.control({ min: -1, max: 1, def: 0.4 });
+  const { level, pitch, depth, hold, type } = Lab.controls([
+    { id: "level", name: "Level", def: 0.6, unit: "%", cc: 14 },
+    { id: "pitch", name: "Pitch", min: -12, max: 12, def: 0, unit: "st" },
+    { id: "depth", name: "Depth", min: -1, max: 1, def: 0.4, unit: "%" },
+    { id: "hold", name: "Hold", kind: "toggle", cc: 105 },
+    { id: "type", name: "Type", labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3, cc: 106 }
+  ]);
 
-  put("knobs", Lab.knob(level, { label: "Level", badge: "CC 14", reset: () => level.reset() }));
-  put("knobs", Lab.knob(pitch, { label: "Pitch", colour: "var(--cyan)", reset: () => pitch.reset(), lamp: true }));
-  put("amounts", Lab.amount(depth, { tag: "Q1", tagClass: "q1", reset: () => depth.reset() }));
-  put("faders", Lab.fader(level, { label: "Level", badge: "CC 14", reset: () => level.reset() }));
-  put("faders", Lab.fader(depth, { label: "Depth" }));
+  put("knobs", Lab.knob(level));
+  put("knobs", Lab.knob(pitch, { colour: "var(--cyan)", lamp: true }));
+  put("amounts", Lab.amount(depth, { tag: "Q1", tagClass: "q1" }));
+  put("faders", Lab.fader(level));
+  put("faders", Lab.fader(depth));
 
-  const hold = Lab.pill({ label: "Hold", badge: "CC 105" });
-  hold.button.onclick = () => hold.lit(hold.button.classList.toggle("active"));
-  put("pills", hold);
-
-  const type = Lab.control({ labels: ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], def: 3 });
-  put("choice", Lab.choice(type, type.labels, { badge: "CC 106" }));
+  put("pills", Lab.button(hold));
+  put("choice", Lab.choice(type));
 
   Lab.slider(document.getElementById("slide"));
-  Lab.crossfader(document.getElementById("cross"), level);
+  Lab.crossfader(document.getElementById("cross"), level, { badge: "" });
   const hit = Lab.meter(document.getElementById("meter"), 2, document.getElementById("clip"));
   const x1 = Lab.reading("Q1:X", "var(--amber)");
   put("readings", x1);

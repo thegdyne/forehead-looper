@@ -17,23 +17,55 @@ window.Lab = (() => {
     el.innerHTML = html;
     return el;
   };
-  const unit = v => Math.max(0, Math.min(1, v));
+  const unit01 = v => Math.max(0, Math.min(1, v));
+  const unitOf = (v, min, max) => unit01((v - min) / (max - min));
   const badgeHtml = text => (text ? `<span class="cc-badge">${text}</span>` : "");
   const follow = (state, paint) => { paint(); state.valueChangedEvent.addListener(paint); };
 
-  // A control's value: min to max, or a list of labels. `def` is where it starts and resets to.
-  function control({ min = 0, max = 1, def = min, labels = null } = {}) {
+  // A control's value: min to max, or a list of labels, or on and off (kind "toggle", or "trigger"
+  // for one that is on while pressed). `def` is where it starts and resets to; skew below 1 gives
+  // more of the travel to the low end, as JUCE's does. id, name, unit and cc are for showing it.
+  function control({ id = "", name = "", min = 0, max = 1, def = min, unit = "", cc = null, skew = 1, labels = null, kind = null } = {}) {
     if (labels) [min, max] = [0, labels.length - 1];
-    const home = max > min ? (def - min) / (max - min) : 0, listeners = new Set();
+    const toUnit = v => (max > min ? Math.pow(unitOf(v, min, max), skew) : 0);
+    const home = toUnit(Number(def)), listeners = new Set();
     let at = home;
-    return {
-      labels,
+    const self = {
+      id, name, cc, labels, kind: kind ?? (labels ? "choice" : "continuous"),
       getNormalisedValue: () => at,
-      setNormalisedValue(v) { if (unit(v) !== at) { at = unit(v); listeners.forEach(fn => fn(at)); } },
-      getScaledValue() { const v = min + at * (max - min); return labels ? Math.round(v) : v; },
-      reset() { this.setNormalisedValue(home); },
+      setNormalisedValue(v) { if (unit01(v) !== at) { at = unit01(v); listeners.forEach(fn => fn(at)); } },
+      getScaledValue() { const v = min + Math.pow(at, 1 / skew) * (max - min); return labels ? Math.round(v) : v; },
+      setScaledValue(v) { self.setNormalisedValue(toUnit(v)); },
+      isOn: () => at >= 0.5,
+      reset() { self.setNormalisedValue(home); },
+      text() {
+        const v = self.getScaledValue();
+        if (labels) return labels[v];
+        if (unit === "%") return Math.round(max <= 1 ? v * 100 : v) + "%";
+        return v.toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2) + (unit ? " " + unit : "");
+      },
       valueChangedEvent: { addListener: fn => listeners.add(fn) }
     };
+    return self;
+  }
+  // Several, from a list: { id: control }.
+  const controls = list => Object.fromEntries(list.map(c => [c.id, control(c)]));
+
+  // What a part shows for a control, unless the page says otherwise.
+  const said = (state, options) => ({
+    label: state.name ?? "", badge: state.cc != null ? `CC ${state.cc}` : "", reset: state.reset ?? null, ...options
+  });
+  // Marks a part as its control's, and shows the value in place of the name while it moves.
+  function belongs(el, state, label = null) {
+    if (state.id) el.dataset.param = state.id;
+    if (!label || !state.text) return;
+    let back = 0;
+    state.valueChangedEvent.addListener(() => {
+      label.textContent = state.text();
+      label.classList.add("val");
+      clearTimeout(back);
+      back = setTimeout(() => { label.textContent = state.name; label.classList.remove("val"); }, 1200);
+    });
   }
 
   // Puts a picture in `el` and returns show(0 to 1), which picks its frame. `height` is in pixels;
@@ -52,7 +84,7 @@ window.Lab = (() => {
     el.replaceChildren(box);
     let shown = 0;
     return n => {
-      const frame = Math.round(unit(n) * (frames - 1));
+      const frame = Math.round(unit01(n) * (frames - 1));
       if (frame === shown) return;
       shown = frame;
       img.style.transform = `translateY(${-frame * tileH}px)`;
@@ -91,11 +123,12 @@ window.Lab = (() => {
 
   // The big brass knob, with its ring. ghost(0 to 1) shows where modulation has taken it; label is
   // its name's element; lamp, when asked for, is a small light beside it, lit by the class "on".
-  function knob(state, { label = "", badge = "", colour = "var(--amber)", reset = null, lamp = false } = {}) {
+  function knob(state, options = {}) {
+    const { label, badge, reset, colour = "var(--amber)", lamp = false } = said(state, options);
     const el = make("ctrl", `${badgeHtml(badge)}<div class="ctrl-main"><div class="knob-wrap"><svg class="knob-arc" viewBox="0 0 56 56">${ticks}<path d="${arc}" fill="none" stroke="#8a6c3c" stroke-width="1.6"/><path class="arc-mod" d="${arc}" pathLength="100" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.55" stroke-dasharray="100" stroke-dashoffset="100"/><path class="arc-val" d="${arc}" pathLength="100" fill="none" stroke="${colour}" stroke-width="3" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="knob-crown"></div>${lamp ? '<div class="loop-dot"></div>' : ""}</div><div class="ctrl-label">${label}</div></div>`);
     const turn = picture(el.querySelector(".knob-crown"), "knob", 43, 43);
     const ring = el.querySelector(".arc-val"), ghostRing = el.querySelector(".arc-mod"), dot = el.querySelector(".loop-dot");
-    const draw = (path, n) => { path.style.strokeDashoffset = (100 * (1 - unit(n))).toFixed(1); };
+    const draw = (path, n) => { path.style.strokeDashoffset = (100 * (1 - unit01(n))).toFixed(1); };
     if (dot) {
       picture(dot, "led", 13, 13);
       dot.addEventListener("dblclick", e => e.stopPropagation());
@@ -103,12 +136,13 @@ window.Lab = (() => {
     }
     follow(state, () => { const n = state.getNormalisedValue(); turn(n); draw(ring, n); draw(ghostRing, n); });
     turns(el, state, 320, 2400, reset);
+    belongs(el, state, el.querySelector(".ctrl-label"));
     return { el, label: el.querySelector(".ctrl-label"), lamp: dot, ghost: n => draw(ghostRing, n) };
   }
 
   // The small black knob for an amount either side of noon, with a tag for what it listens to.
   // Put it in a knob's or a fader's el: dragging it doesn't move its parent.
-  function amount(state, { tag = "", tagClass = "", text = n => Math.round(n * 200 - 100) + "%", reset = null } = {}) {
+  function amount(state, { tag = "", tagClass = "", text = n => Math.round(n * 200 - 100) + "%", reset = state.reset ?? null } = {}) {
     const el = make("att-wrap", `<div class="att-top-row"><div class="att-dial"></div>${tag ? `<span class="src-badge ${tagClass}">${tag}</span>` : ""}</div><div class="att-val"></div>`);
     const dial = el.querySelector(".att-dial"), value = el.querySelector(".att-val"), turn = picture(dial, "knob_small", 24, 24);
     follow(state, () => {
@@ -121,6 +155,7 @@ window.Lab = (() => {
     el.addEventListener("pointerdown", e => e.stopPropagation());
     el.addEventListener("dblclick", e => e.stopPropagation());
     turns(el, state, 220, 1000, reset);
+    belongs(el, state);
     return { el };
   }
 
@@ -131,18 +166,21 @@ window.Lab = (() => {
     turns(grab, state, 320, 2400, reset);
   }
 
-  function fader(state, { label = "", badge = "", reset = null } = {}) {
+  function fader(state, options = {}) {
+    const { label, badge, reset } = said(state, options);
     const el = make("fader-ctrl", `${badgeHtml(badge)}<div class="fader-track"><div class="fader-slot"></div><div class="fader-cap mod-ghost"></div><div class="fader-cap"></div></div><div class="ctrl-label">${label}</div>`);
     const [ghostCap, cap] = el.querySelectorAll(".fader-cap");
-    const put = (c, n) => { c.style.bottom = (8 + unit(n) * 84) + "%"; };
+    const put = (c, n) => { c.style.bottom = (8 + unit01(n) * 84) + "%"; };
     for (const c of [ghostCap, cap]) picture(c, "fader_cap", 21);
     follow(state, () => { put(cap, state.getNormalisedValue()); put(ghostCap, state.getNormalisedValue()); });
     turns(el, state, 180, 1200, reset);
+    belongs(el, state, el.querySelector(".ctrl-label"));
     return { el, label: el.querySelector(".ctrl-label"), ghost: n => put(ghostCap, n) };
   }
 
   // Across, in a wrapper the page has. The cap goes where it is pressed.
-  function crossfader(el, state, { badge = "", reset = null } = {}) {
+  function crossfader(el, state, options = {}) {
+    const { badge, reset } = said(state, options);
     el.classList.add("xfader-ctrl");
     el.innerHTML = `<div class="xfader-track"><div class="xfader-cap"></div></div>${badgeHtml(badge)}`;
     const cap = el.querySelector(".xfader-cap"), track = el.querySelector(".xfader-track");
@@ -154,6 +192,7 @@ window.Lab = (() => {
       return move;
     });
     if (reset) el.addEventListener("dblclick", reset);
+    belongs(el, state);
   }
 
   // Fills the slot of an <input type="range"> up to its cap. The stylesheet does the rest.
@@ -170,8 +209,28 @@ window.Lab = (() => {
     return { el, button, text: t => { text.textContent = t; }, lit: on => button.classList.toggle("active", on) };
   }
 
+  // A pill that works a control: a toggle flips, a trigger is on while pressed, and one with
+  // labels shows its choice and steps to the next.
+  function button(state, options = {}) {
+    const part = pill(said(state, options));
+    follow(state, () => {
+      part.lit(state.kind === "choice" ? state.getScaledValue() > 0 : state.isOn());
+      if (state.kind === "choice") part.text(state.text());
+    });
+    part.button.addEventListener("pointerdown", () => {
+      if (state.kind === "trigger") {
+        state.setNormalisedValue(1);
+        window.addEventListener("pointerup", () => setTimeout(() => state.setNormalisedValue(0), 60), { once: true });
+      } else if (state.kind === "choice") state.setScaledValue((state.getScaledValue() + 1) % state.labels.length);
+      else state.setNormalisedValue(state.isOn() ? 0 : 1);
+    });
+    belongs(part.el, state);
+    return part;
+  }
+
   // One button for each of a control's choices, the chosen one lit. setLabels changes the list.
-  function choice(state, labels, { badge = "" } = {}) {
+  function choice(state, labels = state.labels, options = {}) {
+    const { badge } = said(state, options);
     const el = make("choice-row");
     let buttons = [];
     const paint = () => {
@@ -192,6 +251,7 @@ window.Lab = (() => {
     };
     setLabels(labels);
     state.valueChangedEvent.addListener(paint);
+    belongs(el, state);
     return { el, setLabels };
   }
 
@@ -208,12 +268,12 @@ window.Lab = (() => {
       button: el.querySelector("button"),
       // charge and burst are 0 to 1; fired is true for a moment as it goes off.
       show(charge, burst, fired = false) {
-        const hot = Math.max(0.6 * unit(charge), unit(burst));
+        const hot = Math.max(0.6 * unit01(charge), unit01(burst));
         heat(hot);
         el.style.setProperty("--heat", (0.3 + 0.7 * hot).toFixed(2));
         tube.classList.toggle("burst", fired || burst > 0.25);
         const [at, state, look] = fired ? [1, "FSU", " fsu"] : burst > 0.01 ? [burst, "DEC", " dec"] : [charge, "CHG", ""];
-        percent.textContent = Math.round(unit(at) * 100) + "%";
+        percent.textContent = Math.round(unit01(at) * 100) + "%";
         word.textContent = state;
         word.className = "cap-state" + look;
       }
@@ -275,7 +335,7 @@ window.Lab = (() => {
       last = now;
       bars.forEach((bar, i) => {
         const db = level[i] > 0.001 ? 20 * Math.log10(level[i]) : -60;
-        bar.style.transform = `scaleX(${unit((db + 60) / 60).toFixed(3)})`;
+        bar.style.transform = `scaleX(${unit01((db + 60) / 60).toFixed(3)})`;
         bar.classList.toggle("hot", db > -6);
         level[i] *= fall;
       });
@@ -299,5 +359,5 @@ window.Lab = (() => {
     scale();
   }
 
-  return { control, picture, knob, amount, plainKnob, fader, crossfader, slider, pill, choice, capacitor, lorenz, reading, meter, fit };
+  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slider, pill, button, choice, capacitor, lorenz, reading, meter, fit };
 })();

@@ -23,12 +23,21 @@ Open `parts.html` in a browser to see every part working; its script is the exam
 A pedal's `ui/index.html` loads them as `../../../library/rumination-lab/page/...`, which works
 opened from disk and in the plugin. The build embeds the library only for pages that load it.
 
+## Trying an idea (`sketch/`)
+
+`sketch.html` is one small file to copy and change, by hand or with an AI: a panel, a list of
+controls and the sound, in a browser. It loads the parts and the real sound blocks from this repo
+on GitHub (the commit in its links), so it works from anywhere that is online. The comment at its
+top is the guide. After changing `sound/`, run `sketch/build.sh` so the browser gets the same.
+
 ## Pictures (`blender/`)
 
 `theme.json` has the colours and `parts.json` the shared parts. A pedal only renders its own
 panel, from the boxes in its `panel.json`. `build_library.py` says how at the top.
 
 ## A new pedal
+
+Start from its sketch: the control list and the panel carry over, and its new sound code is ported.
 
 1. `source/capsules/<name>/`: `Parameters.h`, `midi-map.json` and `Capsule.h`, which includes the
    sound blocks it wants and says how they are joined.
