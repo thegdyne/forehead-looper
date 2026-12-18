@@ -727,26 +727,26 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "rev_amt",      name: "Wet Mix", slot: "f6", type: "float",   min: 0.0, max: 1.0, def: 0.35, unit: "%",  kind: "continuous", cc: 90 },
 
     // Encoders E1-E4 Head Position (head4_pos fixed to min -0.8, max 0.25 so H4 reaches 0.0)
-    { id: "head1_pos",  name: "H1 Pos",  slot: "e1", type: "float", min: 0.0,  max: 1.0,  def: 0.0, home: 0.0,   unit: "%",   kind: "continuous", cc: 14 },
-    { id: "head2_pos",  name: "H2 Pos",  slot: "e2", type: "float", min: -0.5, max: 0.5,  def: 0.0, home: -0.5,   unit: "off", kind: "continuous", cc: 17 },
-    { id: "head3_pos",  name: "H3 Pos",  slot: "e3", type: "float", min: -0.5, max: 0.5,  def: 0.0, home: -0.5,   unit: "off", kind: "continuous", cc: 86 },
-    { id: "head4_pos",  name: "H4 Pos",  slot: "e4", type: "float", min: -0.8, max: 0.25, def: 0.0, home: -0.8,   unit: "off", kind: "continuous", cc: 18 },
-    { id: "head1_size", name: "H1 Size", slot: "e5", type: "float", min: -1.0, max: 1.0,  def: 1.0, home: 1.0,   unit: "smp", kind: "continuous", cc: 16 },
-    { id: "head2_size", name: "H2 Size", slot: "e6", type: "float", min: -1.0, max: 1.0,  def: 0.56, home: 1.0,  unit: "smp", kind: "continuous", cc: 19 },
-    { id: "head3_size", name: "H3 Size", slot: "e7", type: "float", min: -1.0, max: 1.0,  def: -0.56, home: 1.0, unit: "smp", kind: "continuous", cc: 26 },
-    { id: "head4_size", name: "H4 Size", slot: "e8", type: "float", min: -1.0, max: 1.0,  def: 0.56, home: 1.0,  unit: "smp", kind: "continuous", cc: 15 },
+    { id: "head1_pos",  name: "H1 Pos",  slot: "e1", type: "float", min: 0.0,  max: 1.0,  def: 0.0, unit: "%",   kind: "continuous", cc: 14 },
+    { id: "head2_pos",  name: "H2 Pos",  slot: "e2", type: "float", min: -0.5, max: 0.5,  def: -0.5, unit: "off", kind: "continuous", cc: 17 },
+    { id: "head3_pos",  name: "H3 Pos",  slot: "e3", type: "float", min: -0.5, max: 0.5,  def: -0.5, unit: "off", kind: "continuous", cc: 86 },
+    { id: "head4_pos",  name: "H4 Pos",  slot: "e4", type: "float", min: -0.8, max: 0.25, def: -0.8, unit: "off", kind: "continuous", cc: 18 },
+    { id: "head1_size", name: "H1 Size", slot: "e5", type: "float", min: -1.0, max: 1.0,  def: 1.0, unit: "smp", kind: "continuous", cc: 16 },
+    { id: "head2_size", name: "H2 Size", slot: "e6", type: "float", min: -1.0, max: 1.0,  def: 1.0, unit: "smp", kind: "continuous", cc: 19 },
+    { id: "head3_size", name: "H3 Size", slot: "e7", type: "float", min: -1.0, max: 1.0,  def: 1.0, unit: "smp", kind: "continuous", cc: 26 },
+    { id: "head4_size", name: "H4 Size", slot: "e8", type: "float", min: -1.0, max: 1.0,  def: 1.0, unit: "smp", kind: "continuous", cc: 15 },
 
     // Group 2 Encoders E1-E4: Per-Head Bipolar Pitch
-    { id: "head1_pitch", name: "H1 Pitch", slot: "sp1", type: "float", min: -12, max: 12, def: 0, home: 0, unit: "st", kind: "continuous", cc: 27 },
-    { id: "head2_pitch", name: "H2 Pitch", slot: "sp2", type: "float", min: -24, max: 24, def: 0, home: 0, unit: "st", kind: "continuous", cc: 28 },
-    { id: "head3_pitch", name: "H3 Pitch", slot: "sp3", type: "float", min: -24, max: 24, def: 0, home: 0, unit: "st", kind: "continuous", cc: 29 },
-    { id: "head4_pitch", name: "H4 Pitch", slot: "sp4", type: "float", min: -24, max: 24, def: 0, home: 0, unit: "st", kind: "continuous", cc: 24 },
+    { id: "head1_pitch", name: "H1 Pitch", slot: "sp1", type: "float", min: -12, max: 12, def: 0, unit: "st", kind: "continuous", cc: 27 },
+    { id: "head2_pitch", name: "H2 Pitch", slot: "sp2", type: "float", min: -24, max: 24, def: 0, unit: "st", kind: "continuous", cc: 28 },
+    { id: "head3_pitch", name: "H3 Pitch", slot: "sp3", type: "float", min: -24, max: 24, def: 0, unit: "st", kind: "continuous", cc: 29 },
+    { id: "head4_pitch", name: "H4 Pitch", slot: "sp4", type: "float", min: -24, max: 24, def: 0, unit: "st", kind: "continuous", cc: 24 },
 
     // Per-Head Volume
-    { id: "head1_vol", name: "H1 Vol", slot: "sv1", type: "float", min: 0.0, max: 1.0, def: 0.85, home: 0.5, unit: "%", kind: "continuous", cc: 30 },
-    { id: "head2_vol", name: "H2 Vol", slot: "sv2", type: "float", min: 0.0, max: 1.0, def: 0.85, home: 0.5, unit: "%", kind: "continuous", cc: 31 },
-    { id: "head3_vol", name: "H3 Vol", slot: "sv3", type: "float", min: 0.0, max: 1.0, def: 0.85, home: 0.5, unit: "%", kind: "continuous", cc: 32 },
-    { id: "head4_vol", name: "H4 Vol", slot: "sv4", type: "float", min: 0.0, max: 1.0, def: 0.85, home: 0.5, unit: "%", kind: "continuous", cc: 34 },
+    { id: "head1_vol", name: "H1 Vol", slot: "sv1", type: "float", min: 0.0, max: 1.0, def: 0.5, unit: "%", kind: "continuous", cc: 30 },
+    { id: "head2_vol", name: "H2 Vol", slot: "sv2", type: "float", min: 0.0, max: 1.0, def: 0.5, unit: "%", kind: "continuous", cc: 31 },
+    { id: "head3_vol", name: "H3 Vol", slot: "sv3", type: "float", min: 0.0, max: 1.0, def: 0.5, unit: "%", kind: "continuous", cc: 32 },
+    { id: "head4_vol", name: "H4 Vol", slot: "sv4", type: "float", min: 0.0, max: 1.0, def: 0.5, unit: "%", kind: "continuous", cc: 34 },
 
     // Loop dots P1-P4
     { id: "head1_loop", name: "H1 Loop", slot: "p1", type: "bool", min: 0, max: 1, def: 1, unit: "", kind: "toggle", cc: 21 },
@@ -828,10 +828,10 @@ document.addEventListener("DOMContentLoaded", () => {
     paramMap.set(p.id, state);
   });
 
-  // Reset to "home" where a parameter has one, otherwise its default
+  // Reset to the default, which is also where a new instance starts (Parameters.h)
   function resetParam(id) {
     const st = paramMap.get(id), p = st.def;
-    st.setNormalisedValue(((p.home ?? p.def) - p.min) / (p.max - p.min));
+    st.setNormalisedValue((p.def - p.min) / (p.max - p.min));
   }
 
   function formatSamples(lenNorm) {

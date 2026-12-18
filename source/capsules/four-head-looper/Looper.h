@@ -41,7 +41,7 @@ public:
         float position = 0.0f;   // of the loop: an offset from the head's anchor
         float size = 1.0f;       // -1 to 1; negative plays backwards
         float semitones = 0.0f;
-        float volume = 0.85f;
+        float volume = 0.5f;
         bool loop = false;
         bool trigger = false;
         float pan = 0.0f;        // -1 left to 1 right
