@@ -48,7 +48,7 @@
 <script>
 const c = Lab.controls([
   { id: "sensitivity", name: "Sensitivity", min: -60, max: -10, def: -35, unit: "dB", cc: 112 },
-  { id: "gap",         name: "Gap",         min: 0.3, max: 4,   def: 1.2, unit: "s",  cc: 113, skew: 0.5 },
+  { id: "gap",         name: "Gap",         min: 0.1, max: 4,   def: 1.2, unit: "s",  cc: 113, skew: 0.5 },
   { id: "chance",      name: "Chance",      min: 0,   max: 1,   def: 0.6, unit: "%",  cc: 114 },
   { id: "memory",      name: "Memory",      min: 0,   max: 1,   def: 0.3, unit: "",   cc: 115 },
   { id: "level",       name: "Level",       min: -60, max: 6,   def: -6,  unit: "dB", cc: 116 },
@@ -174,7 +174,7 @@ class Canon {
     this.heard = 0; this.near = 0; this.open = false; this.phase = IDLE;
     this.from = 0; this.voiced = 0; this.lastVoice = 0; this.quiet = 0;
     this.unanswered = false;       // Shut Up was pressed: store this phrase, but say nothing
-    this.guarding = 0;
+    this.guarding = 0; this.closes = 0;
 
     // Replying
     this.voices = Array.from({ length: 3 }, () => ({ on: false, slot: 0, at: 0, length: 0, transform: 0, gain: 0, leaving: 0 }));
@@ -200,6 +200,11 @@ class Canon {
     if (!keep) return false;
     s.to = Math.min(this.at, Math.round(this.lastVoice + TAIL * this.rate));
     s.from = Math.max(this.from, s.to - Math.round(LONGEST * this.rate), this.at - this.size, 0);
+    // Nothing to hear in most of the lead-in: start just before the first soft consonant, if there is one.
+    const soft = this.closes / 8, lead0 = Math.round(0.01 * this.rate), until = Math.min(s.to, s.from + Math.round(LEAD_IN * this.rate));
+    let start = s.from;
+    while (start < until && Math.abs(s.sound[start % this.size]) < soft) start++;
+    s.from = Math.max(s.from, start - lead0);
     const first = Math.floor(s.from / this.binSize), bins = Math.max(1, Math.floor(s.to / this.binSize) - first + 1);
     s.wave = Array.from({ length: 64 }, (_, i) => s.peaks[(first + Math.floor(i * bins / 64)) % BINS]);
     this.remembered.unshift(this.slot);
@@ -286,6 +291,8 @@ class Canon {
       this.phase = SPEAKING;
       if (this.near > closes) { this.voiced++; this.lastVoice = this.at; }
       this.quiet = this.at - this.lastVoice;
+      if (this.quiet > 0.15 * this.rate) this.phase = PAUSED;
+      if (this.quiet >= c.gap * this.rate) { this.open = false; this.heard = this.near; this.finish(c); }
       this.walkFrom = -1;
       if (!was && this.replying && this.mayInterrupt && c.overlap === YIELD) this.hush();
       return;
@@ -293,10 +300,13 @@ class Canon {
     this.quiet++;
     if (this.quiet > 0.3 * this.rate) this.mayInterrupt = true;
     if (this.phase === SPEAKING) this.phase = PAUSED;
-    if (this.phase === PAUSED && this.quiet >= c.gap * this.rate) {
-      const say = !this.unanswered;
-      if (this.store() && say && Math.random() < c.chance) this.reply(this.pick(c.memory), c);
-    }
+    if (this.phase === PAUSED && this.quiet >= c.gap * this.rate) this.finish(c);
+  }
+
+  // The Gap is up: keep the phrase, and maybe answer.
+  finish(c) {
+    const say = !this.unanswered;
+    if (this.store() && say && Math.random() < c.chance) this.reply(this.pick(c.memory), c);
   }
 
   // Walk: each further Gap of silence after a reply plays the next older phrase. Not while one is held.
@@ -317,6 +327,7 @@ class Canon {
     // Guard stays up a moment after a reply, for the end of it still in the room.
     this.guarding = this.voices.some(v => v.on) ? 0.2 * rate : Math.max(0, this.guarding - n);
     const threshold = c.sensitivity + (this.guarding > 0 ? c.guard : 0), opens = loudness(threshold), closes = loudness(threshold - 6);
+    this.closes = closes;
     const level = loudness(c.level), dry = c.dry >= 0.5 ? 1 : 0, duck = c.overlap === DUCK && this.open ? loudness(-9) : 1;
     const fadeIn = 1 / (0.01 * rate), fade = 0.01 * rate;
 
