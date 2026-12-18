@@ -10,13 +10,13 @@
       "file": "knob_brass_large_strip.png",
       "type": "knob",
       "frames": 64,
-      "tile": 128
+      "tile": 256
     },
     "btn_pill_amber": {
       "file": "btn_pill_amber_strip.png",
       "type": "button",
       "frames": 2,
-      "tile": 128
+      "tile": 256
     },
     "switch_toggle_chrome": {
       "file": "switch_toggle_chrome_strip.png",

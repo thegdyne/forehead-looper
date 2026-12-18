@@ -12,6 +12,7 @@ def parse_args():
 
 def configure_cycles(scene, cfg):
     scene.render.engine = "CYCLES"
+    scene.cycles.device = "GPU"
     scene.cycles.samples = int(cfg["render"]["samples"])
     scene.cycles.use_denoising = bool(cfg["render"]["denoise"])
     scene.render.film_transparent = bool(cfg["render"]["film_transparent"])
