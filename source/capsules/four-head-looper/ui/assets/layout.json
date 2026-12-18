@@ -1,8 +1,8 @@
 {
   "theme": "rumination-lab-cabin",
   "canvas": {
-    "width": 960,
-    "height": 480
+    "width": 1180,
+    "height": 990
   },
   "faceplate": "faceplate.png",
   "strips": {
@@ -12,28 +12,34 @@
       "frames": 64,
       "tile": 256
     },
-    "btn_pill_amber": {
-      "file": "btn_pill_amber_strip.png",
-      "type": "button",
-      "frames": 2,
+    "knob_small": {
+      "file": "knob_small_strip.png",
+      "type": "knob_small",
+      "frames": 64,
+      "tile": 128
+    },
+    "fader_cap_bronze": {
+      "file": "fader_cap_bronze_strip.png",
+      "type": "fader_cap",
+      "frames": 1,
       "tile": 256
     },
-    "switch_toggle_chrome": {
-      "file": "switch_toggle_chrome_strip.png",
-      "type": "switch",
-      "frames": 2,
-      "tile": 128
+    "slider_cap_brass": {
+      "file": "slider_cap_brass_strip.png",
+      "type": "slider_cap",
+      "frames": 1,
+      "tile": 256
+    },
+    "valve": {
+      "file": "valve_strip.png",
+      "type": "valve",
+      "frames": 16,
+      "tile": 256
     },
     "led_amber": {
       "file": "led_amber_strip.png",
       "type": "led",
       "frames": 2,
-      "tile": 128
-    },
-    "fader_cap_bakelite": {
-      "file": "fader_cap_bakelite_strip.png",
-      "type": "fader_cap",
-      "frames": 1,
       "tile": 128
     }
   }

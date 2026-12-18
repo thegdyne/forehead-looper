@@ -16,9 +16,9 @@
 // with an input meter. Its Mark buttons do nothing yet.
 namespace capsule
 {
-// The window's opening size, 0.8 of the page's stage (1180 x 980): the page scales itself to fit.
+// The window's opening size, 0.8 of the page's stage (1180 x 990): the page scales itself to fit.
 inline constexpr int editorWidth = 944;
-inline constexpr int editorHeight = 784;
+inline constexpr int editorHeight = 792;
 
 // How far the Lorenz sources move one head's controls: -1 to 1, 1 being the control's whole range.
 struct HeadModulation

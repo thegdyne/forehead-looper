@@ -1,502 +1,556 @@
+# Renders the Four Head Looper's pictures with Blender, from components.json (what, and where it
+# goes on the page) and theme.json (colours, as the screen should show them).
+#
+#   blender --background --python-exit-code 1 --python build_library.py -- [--only <id>|faceplate] [--force] [--samples N]
+#
+# Anything whose settings haven't changed is kept. It writes the pictures, layout.json and
+# strips.js (the crops the page uses) to --out.
 import argparse, hashlib, json, math, os, sys
 import bpy
 import numpy as np
+from mathutils import Matrix
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TILE_UNITS = 2.2   # what a tile shows, side to side
+
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument("--only", default="")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--samples", type=int, default=0)
     p.add_argument("--out", default="source/capsules/four-head-looper/ui/assets")
     return p.parse_args(argv)
 
-def configure_cycles(scene, cfg):
+
+# ---- scene ----
+
+def use_gpu(scene):
+    # Metal on a Mac, whatever else there is elsewhere, or the processor.
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        for kind in ("METAL", "OPTIX", "CUDA", "HIP"):
+            try:
+                prefs.compute_device_type = kind
+            except TypeError:
+                continue
+            prefs.get_devices()
+            if any(d.type == kind for d in prefs.devices):
+                for d in prefs.devices:
+                    d.use = d.type == kind
+                scene.cycles.device = "GPU"
+                return kind
+    except (KeyError, AttributeError):
+        pass
+    scene.cycles.device = "CPU"
+    return "CPU"
+
+
+def configure(scene, render):
     scene.render.engine = "CYCLES"
-    scene.cycles.device = "GPU"
-    scene.cycles.samples = int(cfg["render"]["samples"])
-    scene.cycles.use_denoising = bool(cfg["render"]["denoise"])
-    scene.render.film_transparent = bool(cfg["render"]["film_transparent"])
+    print("[render] on", use_gpu(scene))
+    scene.cycles.samples = int(render["samples"])
+    scene.cycles.use_denoising = bool(render["denoise"])
+    scene.render.film_transparent = True
     scene.render.image_settings.file_format = "PNG"
     scene.render.image_settings.color_mode = "RGBA"
-    try:
-        scene.view_settings.view_transform = cfg["render"]["view_transform"]
-    except TypeError:
-        pass
-    try:
-        scene.view_settings.look = "None"
-    except TypeError:
-        pass
+    scene.render.resolution_percentage = 100
+    scene.view_settings.view_transform = render["view_transform"]
 
-def setup_world_dome(scene):
-    world = scene.world or bpy.data.worlds.new("RuminationWorld")
-    scene.world = world
-    if world.node_tree is None:
-        world.use_nodes = True
-    nt = world.node_tree
-    nt.nodes.clear()
 
-    out = nt.nodes.new("ShaderNodeOutputWorld")
-    bg = nt.nodes.new("ShaderNodeBackground")
-    bg.inputs["Strength"].default_value = 0.85
-
-    tex = nt.nodes.new("ShaderNodeTexCoord")
-    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    ramp = nt.nodes.new("ShaderNodeMapRange")
-    ramp.inputs["From Min"].default_value = -1.0
-    ramp.inputs["From Max"].default_value = 1.0
-
-    mix = nt.nodes.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    mix.inputs["A"].default_value = (0.04, 0.05, 0.07, 1.0)
-    mix.inputs["B"].default_value = (1.0, 0.84, 0.62, 1.0)
-
-    nt.links.new(tex.outputs["Generated"], sep.inputs["Vector"])
-    nt.links.new(sep.outputs["Z"], ramp.inputs["Value"])
-    nt.links.new(ramp.outputs["Result"], mix.inputs["Factor"])
-    nt.links.new(mix.outputs["Result"], bg.inputs["Color"])
-    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
-
-def clear_scene():
+def new_scene(scene, ortho, sun=2.5, sky=0.5, fill=True):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
 
-def add_bevel_weighted(obj, width=0.015, segments=3):
-    bev = obj.modifiers.new("Bevel", "BEVEL")
-    bev.width = width
-    bev.segments = segments
-    bev.limit_method = "ANGLE"
-    bev.harden_normals = True
-    wn = obj.modifiers.new("WeightedNormal", "WEIGHTED_NORMAL")
-    wn.keep_sharp = True
-
-def make_brass_mat(name, color):
-    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-    if mat.node_tree is None:
-        mat.use_nodes = True
-    nt = mat.node_tree
+    world = scene.world or bpy.data.worlds.new("World")
+    scene.world = world
+    world.use_nodes = True
+    nt = world.node_tree
     nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = color
-    bsdf.inputs["Metallic"].default_value = 0.94
-    bsdf.inputs["Anisotropic"].default_value = 0.65
-    if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.35
-    tex = nt.nodes.new("ShaderNodeTexCoord")
-    mapping = nt.nodes.new("ShaderNodeMapping")
-    mapping.inputs["Scale"].default_value = (24.0, 2.0, 1.0)
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 18.0
-    ramp = nt.nodes.new("ShaderNodeMapRange")
-    ramp.inputs["To Min"].default_value = 0.18
-    ramp.inputs["To Max"].default_value = 0.34
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.08
-    nt.links.new(tex.outputs["Object"], mapping.inputs["Vector"])
-    nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
-    nt.links.new(noise.outputs["Fac"], ramp.inputs["Value"])
-    nt.links.new(ramp.outputs["Result"], bsdf.inputs["Roughness"])
-    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    return mat
+    # A dim room: warm and brighter towards the top left, so metal has something to reflect.
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    bg = nt.nodes.new("ShaderNodeBackground")
+    bg.inputs["Strength"].default_value = sky
+    where = nt.nodes.new("ShaderNodeTexCoord")
+    lean = nt.nodes.new("ShaderNodeVectorMath")
+    lean.operation = "DOT_PRODUCT"
+    lean.inputs[1].default_value = (-0.55, 0.6, 0.58)
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.1
+    ramp.color_ramp.elements[0].color = (0.10, 0.085, 0.07, 1)
+    ramp.color_ramp.elements[1].position = 0.95
+    ramp.color_ramp.elements[1].color = (1.0, 0.88, 0.70, 1)
+    nt.links.new(where.outputs["Generated"], lean.inputs[0])
+    nt.links.new(lean.outputs["Value"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+    nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
-def make_bakelite_mat(name, color):
-    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-    if mat.node_tree is None:
-        mat.use_nodes = True
-    nt = mat.node_tree
-    nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = color
-    bsdf.inputs["Metallic"].default_value = 0.0
-    bsdf.inputs["Roughness"].default_value = 0.24
-    if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.88
-        bsdf.inputs["Coat Roughness"].default_value = 0.045
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    return mat
+    bpy.ops.object.camera_add(location=(0, 0, 20))
+    cam = bpy.context.active_object
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = ortho
+    scene.camera = cam
 
-def make_panel_mat(name, dark, light, worn, grain, roughness, wear):
-    # A faceplate material, in units of 100 page pixels: grain running up the plate, bump from
-    # the grain, and edges rubbed through to `worn`. `grain` and `wear` are 0 to 1.
-    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-    if mat.node_tree is None:
-        mat.use_nodes = True
-    nt = mat.node_tree
-    nt.nodes.clear()
-    link = nt.links.new
+    # One warm lamp, up and to the left, as the page's own shadows have it.
+    bpy.ops.object.light_add(type="SUN", rotation=(math.radians(-38), math.radians(-34), 0))
+    lamp = bpy.context.active_object
+    lamp.data.energy = sun
+    lamp.data.angle = math.radians(9)
+    lamp.data.color = (1.0, 0.93, 0.82)
+    if fill:
+        bpy.ops.object.light_add(type="AREA", location=(2.4, -2.6, 3.0))
+        soft = bpy.context.active_object
+        soft.data.energy = 26
+        soft.data.size = 1.2
+        soft.data.color = (1.0, 0.80, 0.55)
+        soft.rotation_euler = (math.radians(42), math.radians(38), 0)
 
-    def node(kind, values=None, **settings):
-        made = nt.nodes.new(kind)
+
+# ---- materials ----
+
+def srgb(colour):
+    # "#rrggbb", as the screen shows it, to the linear values a material takes.
+    parts = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts] + [1.0]
+
+
+class Nodes:
+    def __init__(self, name):
+        self.mat = bpy.data.materials.new(name)
+        self.mat.use_nodes = True
+        self.tree = self.mat.node_tree
+        self.tree.nodes.clear()
+
+    def add(self, kind, values=None, **settings):
+        made = self.tree.nodes.new(kind)
         for key, value in settings.items():
             setattr(made, key, value)
         for key, value in (values or {}).items():
-            made.inputs[key].default_value = value
+            if isinstance(value, bpy.types.NodeSocket):
+                self.tree.links.new(value, made.inputs[key])
+            else:
+                made.inputs[key].default_value = value
         return made
 
-    # Where it is in the world, so the grain is the same size on every part.
-    place = node("ShaderNodeNewGeometry")
-    along = node("ShaderNodeMapping", {"Scale": (1.0, 0.06, 1.0)})
-    link(place.outputs["Position"], along.inputs["Vector"])
-    rings = node("ShaderNodeTexWave", {"Scale": 5.0, "Distortion": 7.0, "Detail": 4.0, "Detail Scale": 1.6},
-                 wave_type="BANDS", bands_direction="X")
-    fibres = node("ShaderNodeTexNoise", {"Scale": 55.0, "Detail": 6.0, "Roughness": 0.65})
-    link(along.outputs["Vector"], rings.inputs["Vector"])
-    link(along.outputs["Vector"], fibres.inputs["Vector"])
-    wood = node("ShaderNodeMath", {1: 0.45}, operation="MULTIPLY_ADD")   # fibres * 0.45 + rings * 0.55
-    ring_part = node("ShaderNodeMath", {1: 0.55}, operation="MULTIPLY")
-    link(rings.outputs["Fac"], ring_part.inputs[0])
-    link(fibres.outputs["Fac"], wood.inputs[0])
-    link(ring_part.outputs["Value"], wood.inputs[2])
+    def maths(self, operation, a, b, c=0.0):
+        return self.add("ShaderNodeMath", {0: a, 1: b, 2: c}, operation=operation).outputs[0]
 
-    # ShaderNodeMix has a socket for each data type: 6 and 7 are the colours, output 2 theirs.
-    tone = node("ShaderNodeMix", {6: dark, 7: light}, data_type="RGBA")
-    link(wood.outputs["Value"], tone.inputs[0])
+    def noise(self, vector, scale, detail=4.0, roughness=0.55):
+        return self.add("ShaderNodeTexNoise", {"Vector": vector, "Scale": scale, "Detail": detail, "Roughness": roughness}).outputs["Fac"]
 
-    # Near an edge the rounded normal leans away from the real one. Noise breaks the line up.
-    rounded = node("ShaderNodeBevel", {"Radius": 0.05}, samples=8)
-    lean = node("ShaderNodeVectorMath", operation="DOT_PRODUCT")
-    link(rounded.outputs["Normal"], lean.inputs[0])
-    link(place.outputs["Normal"], lean.inputs[1])
-    edge = node("ShaderNodeMapRange", {"From Min": 0.995, "From Max": 0.85, "To Min": 0.0, "To Max": 1.0})
-    link(lean.outputs["Value"], edge.inputs["Value"])
-    scuffs = node("ShaderNodeTexNoise", {"Scale": 9.0, "Detail": 5.0})
-    link(place.outputs["Position"], scuffs.inputs["Vector"])
-    patches = node("ShaderNodeMapRange", {"From Min": 0.42, "From Max": 0.6, "To Min": 0.0, "To Max": wear})
-    link(scuffs.outputs["Fac"], patches.inputs["Value"])
-    rubbed = node("ShaderNodeMath", operation="MULTIPLY")
-    link(edge.outputs["Result"], rubbed.inputs[0])
-    link(patches.outputs["Result"], rubbed.inputs[1])
-    colour = node("ShaderNodeMix", {7: worn}, data_type="RGBA")
-    link(rubbed.outputs["Value"], colour.inputs[0])
-    link(tone.outputs[2], colour.inputs[6])
+    def stretch(self, vector, scale, turn=0.0):
+        return self.add("ShaderNodeMapping", {"Vector": vector, "Scale": scale, "Rotation": (0, 0, turn)}).outputs["Vector"]
 
-    bump = node("ShaderNodeBump", {"Strength": grain, "Distance": 0.012})
-    link(wood.outputs["Value"], bump.inputs["Height"])
-    bsdf = node("ShaderNodeBsdfPrincipled", {"Metallic": 0.0, "Roughness": roughness,
-                                             "Coat Weight": 0.35, "Coat Roughness": 0.18})
-    link(colour.outputs[2], bsdf.inputs["Base Color"])
-    link(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    out = node("ShaderNodeOutputMaterial")
-    link(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    return mat
+    def span(self, value, low, high, to_low=0.0, to_high=1.0):
+        return self.add("ShaderNodeMapRange", {"Value": value, "From Min": low, "From Max": high, "To Min": to_low, "To Max": to_high}).outputs["Result"]
 
-def make_led_mat(name, color, active):
-    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-    if mat.node_tree is None:
-        mat.use_nodes = True
-    nt = mat.node_tree
-    nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Base Color"].default_value = color if active else (0.04, 0.04, 0.04, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.08
-    if active and "Emission Color" in bsdf.inputs:
-        bsdf.inputs["Emission Color"].default_value = color
-        bsdf.inputs["Emission Strength"].default_value = 1.4   # more burns out to white
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    return mat
+    def ramp(self, value, stops):
+        node = self.add("ShaderNodeValToRGB", {"Fac": value})
+        points = node.color_ramp.elements
+        while len(points) < len(stops):
+            points.new(0.5)
+        for point, (at, colour) in zip(points, stops):
+            point.position = at
+            point.color = colour
+        return node.outputs["Color"]
 
-def setup_rig(scene, ortho_scale=2.4):
-    clear_scene()
-    setup_world_dome(scene)
+    def blend(self, factor, a, b, how="MIX"):
+        # Sockets 6 and 7 are the colours, output 2 is theirs.
+        return self.add("ShaderNodeMix", {0: factor, 6: a, 7: b}, data_type="RGBA", blend_type=how).outputs[2]
 
-    bpy.ops.object.camera_add(location=(0.0, 0.0, 8.0), rotation=(0.0, 0.0, 0.0))
-    cam = bpy.context.active_object
-    cam.data.type = "ORTHO"
-    cam.data.ortho_scale = ortho_scale
-    scene.camera = cam
+    def bump(self, height, strength, distance, normal=None):
+        values = {"Height": height, "Strength": strength, "Distance": distance}
+        if normal:
+            values["Normal"] = normal
+        return self.add("ShaderNodeBump", values).outputs["Normal"]
 
-    bpy.ops.object.light_add(type="AREA", location=(-2.4, 2.2, 4.5))
-    key = bpy.context.active_object
-    key.data.energy = 160.0
-    key.data.color = (1.0, 0.88, 0.72)
-    key.data.size = 2.2
+    def finish(self, **values):
+        named = {k.replace("_", " "): v for k, v in values.items()}
+        shader = self.add("ShaderNodeBsdfPrincipled", named)
+        self.add("ShaderNodeOutputMaterial", {"Surface": shader.outputs["BSDF"]})
+        return self.mat
 
-    bpy.ops.object.light_add(type="AREA", location=(2.6, -2.0, 3.2))
-    fill = bpy.context.active_object
-    fill.data.energy = 45.0
-    fill.data.color = (0.72, 0.85, 1.0)
-    fill.data.size = 2.5
 
-    bpy.ops.mesh.primitive_plane_add(size=12.0, location=(0.0, 0.0, 0.0))
-    ground = bpy.context.active_object
-    ground.is_shadow_catcher = True
-    return cam
+def walnut(colours, upright=False, tint=1.0):
+    # Grain along X (or Y when upright), in units of 100 page pixels.
+    n = Nodes("Walnut")
+    place = n.add("ShaderNodeNewGeometry").outputs["Position"]
+    along = n.stretch(place, (1, 1, 1), math.radians(90) if upright else 0.0)
+    # The growth lines wander, then swell into long flames.
+    xyz = n.add("ShaderNodeSeparateXYZ", {"Vector": along})
+    x, y = xyz.outputs["X"], xyz.outputs["Y"]
+    wander = n.noise(n.stretch(along, (0.16, 0.55, 1)), 1.0, 3.0)
+    slow = n.noise(n.stretch(along, (0.5, 2.4, 1)), 1.0, 3.0)
+    bent = n.maths("ADD", y, n.maths("ADD", n.maths("MULTIPLY", wander, 1.5), n.maths("MULTIPLY", slow, 0.13)))
+    line = n.add("ShaderNodeCombineXYZ", {"X": n.maths("MULTIPLY", x, 0.05), "Y": bent}).outputs["Vector"]
+    bands = n.noise(n.stretch(line, (1, 5.5, 1)), 1.0, 5.0, 0.62)
+    lines = n.noise(n.stretch(line, (6, 34, 1)), 1.0, 4.0, 0.6)
+    fibres = n.noise(n.stretch(along, (2.2, 75, 1)), 1.0, 4.0, 0.7)
+    tone = n.maths("ADD", n.maths("MULTIPLY", bands, 0.62), n.maths("ADD", n.maths("MULTIPLY", lines, 0.24), n.maths("MULTIPLY", fibres, 0.14)))
+    deep, dark, mid, light = (srgb(c) for c in colours)
+    wood = n.ramp(tone, [(0.33, deep), (0.44, dark), (0.54, mid), (0.68, light)])
+    # Pores: short dark nicks along the grain.
+    nicks = n.span(n.noise(n.stretch(along, (3.2, 62, 1)), 1.3, 2.0, 0.4), 0.60, 0.70)
+    wood = n.blend(n.maths("MULTIPLY", nicks, 0.5), wood, [c * 0.35 for c in deep[:3]] + [1])
+    patches = n.noise(place, 0.5, 2.0)
+    wood = n.blend(1.0, wood, n.ramp(patches, [(0.3, (0.78, 0.76, 0.74, 1)), (0.7, (1.12, 1.1, 1.06, 1))]), "MULTIPLY")
+    normal = n.bump(n.maths("SUBTRACT", fibres, nicks), 0.35, 0.02)
+    return n.finish(Base_Color=wood, Roughness=n.span(lines, 0.3, 0.7, 0.42, 0.6), Normal=normal, Specular_IOR_Level=0.22)
 
-def feather_alpha(rgba, margin=10):
-    alpha = rgba[:, :, 3].astype(np.float32)
-    h, w = alpha.shape
-    m = min(margin, h // 4, w // 4)
-    if m <= 0:
-        return rgba
-    ramp = np.linspace(0.0, 1.0, m, dtype=np.float32)
-    mask = np.ones((h, w), dtype=np.float32)
-    mask[:m, :] *= ramp[:, None]
-    mask[-m:, :] *= ramp[::-1, None]
-    mask[:, :m] *= ramp[None, :]
-    mask[:, -m:] *= ramp[None, ::-1]
-    out = rgba.copy()
-    out[:, :, 3] = np.clip(alpha * mask, 0.0, 1.0)
-    return out
 
-def render_rgba(scene, path, feather=True):
-    scene.render.filepath = path
-    bpy.ops.render.render(write_still=True)
+def painted_plate(colour, worn):
+    # Old black-brown paint on metal: mottled, scratched, and rubbed at the edges.
+    n = Nodes("Plate")
+    geometry = n.add("ShaderNodeNewGeometry")
+    place = geometry.outputs["Position"]
+    base = srgb(colour)
+    mottle = n.noise(place, 1.4, 6.0, 0.65)
+    paint = n.blend(1.0, base, n.ramp(mottle, [(0.3, (0.72, 0.72, 0.72, 1)), (0.72, (1.32, 1.28, 1.2, 1))]), "MULTIPLY")
+    rounded = n.add("ShaderNodeBevel", {"Radius": 0.035}, samples=6).outputs["Normal"]
+    lean = n.add("ShaderNodeVectorMath", {0: rounded, 1: geometry.outputs["Normal"]}, operation="DOT_PRODUCT").outputs["Value"]
+    edge = n.maths("MULTIPLY", n.span(lean, 0.995, 0.85), n.span(n.noise(place, 7.0, 4.0), 0.40, 0.58))
+    scratch = n.span(n.noise(n.stretch(place, (0.7, 26, 1), math.radians(24)), 1.0, 2.0, 0.3), 0.755, 0.78)
+    paint = n.blend(n.maths("MULTIPLY", scratch, 0.12), paint, srgb(worn))
+    paint = n.blend(n.maths("MULTIPLY", edge, 0.8), paint, srgb(worn))
+    normal = n.bump(n.noise(place, 22.0, 5.0, 0.7), 0.16, 0.02)
+    return n.finish(Base_Color=paint, Metallic=0.0, Roughness=n.span(mottle, 0.3, 0.7, 0.5, 0.68), Normal=normal, Specular_IOR_Level=0.25)
+
+
+def metal(colour, roughness=0.3, spun=False, aged=0.0):
+    n = Nodes("Metal")
+    place = n.add("ShaderNodeTexCoord").outputs["Object"]
+    stain = n.noise(place, 5.0, 5.0, 0.65)
+    tone = n.blend(aged, srgb(colour), n.blend(1.0, srgb(colour), n.ramp(stain, [(0.32, (0.42, 0.34, 0.27, 1)), (0.7, (1.1, 1.08, 1.0, 1))]), "MULTIPLY"))
+    values = dict(Base_Color=tone, Metallic=1.0, Roughness=n.span(stain, 0.3, 0.7, roughness * 0.8, roughness * 1.25))
+    if spun:
+        # Turned on a lathe: fine rings, and the fan of light they make.
+        xyz = n.add("ShaderNodeSeparateXYZ", {"Vector": place})
+        reach = n.maths("SQRT", n.maths("ADD", n.maths("MULTIPLY", xyz.outputs["X"], xyz.outputs["X"]), n.maths("MULTIPLY", xyz.outputs["Y"], xyz.outputs["Y"])), 0.0)
+        ring = n.add("ShaderNodeCombineXYZ", {"X": reach}).outputs["Vector"]
+        values["Normal"] = n.bump(n.noise(ring, 70.0, 2.0, 0.6), 0.12, 0.01)
+        values["Anisotropic"] = 0.92
+        values["Tangent"] = n.add("ShaderNodeTangent", direction_type="RADIAL", axis="Z").outputs["Tangent"]
+    return n.finish(**values)
+
+
+def plain(colour, roughness=0.4, glow=0.0, coat=0.0):
+    n = Nodes("Plain")
+    values = dict(Base_Color=srgb(colour), Roughness=roughness, Coat_Weight=coat, Coat_Roughness=0.15)
+    if glow:
+        values.update(Emission_Color=srgb(colour), Emission_Strength=glow)
+    return n.finish(**values)
+
+
+def glass():
+    # Clear, with a reflection: no refraction, so it stays see-through in the picture.
+    n = Nodes("Glass")
+    edge = n.add("ShaderNodeLayerWeight", {"Blend": 0.32}).outputs["Facing"]
+    clear = n.add("ShaderNodeBsdfTransparent", {"Color": (0.95, 0.88, 0.8, 1)}).outputs["BSDF"]
+    shine = n.add("ShaderNodeBsdfGlossy", {"Color": (0.9, 0.82, 0.72, 1), "Roughness": 0.12}).outputs["BSDF"]
+    mixed = n.add("ShaderNodeMixShader", {0: n.maths("ADD", n.maths("MULTIPLY", edge, 0.45), 0.07), 1: clear, 2: shine})
+    n.add("ShaderNodeOutputMaterial", {"Surface": mixed.outputs["Shader"]})
+    return n.mat
+
+
+# ---- shapes ----
+
+def smooth(obj, mat=None, bevel=0.0, segments=4):
+    if bevel:
+        made = obj.modifiers.new("Bevel", "BEVEL")
+        made.width = bevel
+        made.segments = segments
+        made.limit_method = "ANGLE"
+        made.angle_limit = math.radians(40)
+    bpy.context.view_layer.objects.active = obj
+    for face in obj.data.polygons:
+        face.use_smooth = True
+    sharp = obj.modifiers.new("Normals", "WEIGHTED_NORMAL")
+    sharp.keep_sharp = True
+    if mat:
+        obj.data.materials.append(mat)
+    return obj
+
+
+def disc(radius, bottom, top, mat, bevel=0.0, top_radius=None, sides=128, axis="Z", at=(0, 0)):
+    # A cylinder or cone from `bottom` to `top` along its axis.
+    bpy.ops.mesh.primitive_cone_add(vertices=sides, radius1=radius, radius2=radius if top_radius is None else top_radius,
+                                    depth=top - bottom, location=(0, 0, 0))
+    obj = bpy.context.active_object
+    middle = (bottom + top) / 2
+    turn = Matrix.Rotation(math.radians(-90), 4, "X") if axis == "Y" else Matrix()
+    move = Matrix.Translation((at[0], middle, at[1]) if axis == "Y" else (at[0], at[1], middle))
+    obj.data.transform(move @ turn)
+    return smooth(obj, mat, bevel)
+
+
+def slab(x, y, width, height, bottom, top, mat=None, corner=0.0, bevel=0.0):
+    # A block with rounded corners, centred on x, y.
+    corner = max(corner, 0.0001)
+    points = []
+    for cx, cy, start in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
+        for k in range(13 if corner > 0.001 else 1):
+            a = math.radians(start + (k * 7.5 if corner > 0.001 else 45))
+            points.append((x + cx * (width / 2 - corner) + corner * math.cos(a), y + cy * (height / 2 - corner) + corner * math.sin(a)))
+    count = len(points)
+    mesh = bpy.data.meshes.new("Slab")
+    mesh.from_pydata([(px, py, z) for z in (bottom, top) for px, py in points], [],
+                     [tuple(reversed(range(count))), tuple(range(count, 2 * count))]
+                     + [(i, (i + 1) % count, count + (i + 1) % count, count + i) for i in range(count)])
+    mesh.update()
+    obj = bpy.data.objects.new("Slab", mesh)
+    bpy.context.collection.objects.link(obj)
+    return smooth(obj, mat, bevel)
+
+
+def cut(obj, *shape, corner=0.0):
+    # Takes a slab-shaped block out, before the bevel, so the cut's edges are rounded too.
+    cutter = slab(*shape, corner=corner)
+    cutter.hide_render = True
+    hole = obj.modifiers.new("Cut", "BOOLEAN")
+    hole.operation = "DIFFERENCE"
+    hole.object = cutter
+    obj.modifiers.move(len(obj.modifiers) - 1, 0)
+
+
+# ---- controls ----
+
+def knob(theme, at):
+    black, brass = plain(theme["bakelite"], 0.42, coat=0.35), metal(theme["brass"], 0.30, spun=True)
+    parts = [disc(1.0, 0.0, 0.16, black, 0.05, top_radius=0.97)]
+    # The grip: a fluted ring.
+    grip = disc(0.86, 0.16, 0.46, None, 0.0, top_radius=0.80, sides=360)
+    for v in grip.data.vertices:
+        a, r = math.atan2(v.co.y, v.co.x), math.hypot(v.co.x, v.co.y)
+        if r > 0.1:
+            by = 1 - 0.028 * max(0.0, math.cos(a * 30)) ** 2
+            v.co.x *= by
+            v.co.y *= by
+    grip.data.materials.append(black)
+    parts.append(grip)
+    parts.append(disc(0.63, 0.44, 0.50, plain("#080706", 0.6)))
+    parts.append(disc(0.585, 0.46, 0.60, brass, 0.035))
+    parts.append(slab(0, 0.765, 0.075, 0.25, 0.40, 0.485, plain(theme["cream"], 0.5, glow=0.25), 0.03, 0.01))
+    return parts
+
+
+def knob_small(theme, at):
+    black = plain("#1b1916", 0.45, coat=0.25)
+    return [disc(1.0, 0.0, 0.10, metal(theme["brass_frame"], 0.35, aged=0.5), 0.03),
+            disc(0.86, 0.10, 0.45, black, 0.10, top_radius=0.80),
+            slab(0, 0.48, 0.085, 0.52, 0.40, 0.475, plain(theme["cream"], 0.5, glow=0.3), 0.03, 0.01)]
+
+
+def fader_cap(theme, at):
+    bronze, dark = metal(theme["bronze"], 0.34, aged=0.35), metal("#2e2520", 0.42)
+    parts = [slab(0, 0, 1.96, 1.46, 0, 0.30, dark, 0.10, 0.06)]
+    # Ribs across it, highest at both ends, and the brass line.
+    for y, tall, height in ((0.50, 0.34, 0.50), (0.20, 0.20, 0.40), (-0.24, 0.22, 0.38), (-0.53, 0.30, 0.48)):
+        parts.append(slab(0, y, 1.90, tall, 0.2, height, bronze, 0.06, 0.07))
+    parts.append(slab(0, -0.02, 1.90, 0.15, 0.2, 0.43, plain("#f0bd62", 0.35, glow=0.35), 0.03, 0.03))
+    return parts
+
+
+def slider_cap(theme, at):
+    brass, worn = metal(theme["brass"], 0.30, aged=0.4), metal(theme["brass_frame"], 0.38, aged=0.6)
+    parts = [slab(0, 0, 1.96, 1.50, 0, 0.30, worn, 0.22, 0.10)]
+    for x in (-0.42, 0.0, 0.42):
+        parts.append(slab(x, 0, 0.30, 1.42, 0.2, 0.46, brass, 0.10, 0.08))
+    return parts
+
+
+def valve(theme, at):
+    # Lying on its back, so it stands up in the picture. Filaments from barely on to white hot.
+    brass = metal(theme["brass"], 0.28, aged=0.45)
+    hot = at ** 1.6
+    parts = [slab(0, -0.08, 1.30, 1.50, -0.10, -0.02, plain("#1a0f08", 0.8, glow=0.02), 0.1),
+             disc(0.80, -1.0, -0.80, brass, 0.05, axis="Y"),
+             disc(0.80, 0.50, 0.60, brass, 0.03, axis="Y"),
+             disc(0.80, 0.60, 0.80, brass, 0.03, top_radius=0.50, axis="Y"),
+             disc(0.42, 0.80, 0.96, brass, 0.04, axis="Y"),
+             disc(0.30, -0.80, -0.62, metal("#8a7a66", 0.4, aged=0.5), 0.03, top_radius=0.16, axis="Y")]
+    for x in (-0.11, 0.11):
+        parts.append(disc(0.062, -0.56, 0.22, plain("#ff8a2a", 0.5, glow=0.16 + 2.8 * hot), 0.02, axis="Y", at=(x, 0.10)))
+        parts.append(disc(0.030, -0.50, 0.16, plain("#ffe0a0", 0.5, glow=0.22 + 2.4 * hot), 0.01, axis="Y", at=(x, 0.16)))
+        parts.append(disc(0.014, -0.66, 0.32, metal("#9a8a74", 0.4), axis="Y", at=(x, 0.06)))
+    parts.append(disc(0.74, -0.80, 0.50, glass(), axis="Y"))
+    bpy.ops.object.light_add(type="POINT", location=(0, -0.15, 0.30))
+    lamp = bpy.context.active_object
+    lamp.data.energy = 2 + 16 * hot
+    lamp.data.color = (1.0, 0.45, 0.13)
+    lamp.data.shadow_soft_size = 0.15
+    return parts
+
+
+def led(theme, at):
+    parts = [disc(1.0, 0.0, 0.34, metal(theme["brass"], 0.32, aged=0.4), 0.08)]
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.70, location=(0, 0, 0.26))
+    dome = bpy.context.active_object
+    dome.scale = (1, 1, 0.5)
+    parts.append(smooth(dome, plain(theme["amber"], 0.25, glow=0.95) if at > 0.5 else plain("#2a1a0c", 0.15, coat=0.6)))
+    return parts
+
+
+CONTROLS = {"knob": knob, "knob_small": knob_small, "fader_cap": fader_cap, "slider_cap": slider_cap, "valve": valve, "led": led}
+TURNS = ("knob", "knob_small")
+ROUND = ("knob", "knob_small", "led")
+
+
+# ---- pictures ----
+
+def read_rgba(path):
     img = bpy.data.images.load(path, check_existing=False)
-    arr = np.array(img.pixels[:], dtype=np.float32).reshape((img.size[1], img.size[0], 4))
-    arr = np.flipud(arr)
-    if feather:
-        arr = feather_alpha(arr)
-    img.pixels.foreach_set(np.flipud(arr).ravel())
+    pixels = np.array(img.pixels[:], dtype=np.float32).reshape((img.size[1], img.size[0], 4))[::-1]
+    bpy.data.images.remove(img)
+    return pixels
+
+
+def write_rgba(path, pixels):
+    img = bpy.data.images.new("Out", width=pixels.shape[1], height=pixels.shape[0], alpha=True)
+    img.filepath_raw = path
+    img.file_format = "PNG"
+    img.pixels.foreach_set(pixels[::-1].ravel())
     img.save()
     bpy.data.images.remove(img)
 
-def stitch_vertical(frame_paths, out_path, tile):
+
+def up_to_date(name, settings, theme, picture, force):
+    # Keeps a stamp of everything the picture was made from, this script included.
+    made_from = json.dumps([settings, theme, open(os.path.abspath(__file__)).read()], sort_keys=True)
+    digest = hashlib.sha256(made_from.encode()).hexdigest()[:16]
+    stamp = os.path.join(HERE, ".cache", name + ".sha256")
+    same = not force and os.path.exists(picture) and os.path.exists(stamp) and open(stamp).read().strip() == digest
+    return same, lambda: open(stamp, "w").write(digest + "\n")
+
+
+def render_strip(scene, comp, theme, out_dir, force):
+    picture = os.path.join(out_dir, comp["id"] + "_strip.png")
+    same, done = up_to_date(comp["id"], comp, theme, picture, force)
+    if same:
+        print("[kept]", picture)
+        return
+    scene.render.resolution_x = scene.render.resolution_y = comp["tile"]
     tiles = []
-    for p in frame_paths:
-        img = bpy.data.images.load(p, check_existing=False)
-        arr = np.array(img.pixels[:], dtype=np.float32).reshape((img.size[1], img.size[0], 4))
-        arr = np.flipud(arr)
-        tiles.append(arr)
-        bpy.data.images.remove(img)
-    strip = np.vstack(tiles)
-    out_img = bpy.data.images.new("StripOut", width=tile, height=tile * len(tiles), alpha=True)
-    out_img.filepath_raw = out_path
-    out_img.file_format = "PNG"
-    out_img.pixels.foreach_set(np.flipud(strip).ravel())
-    out_img.save()
-    bpy.data.images.remove(out_img)
+    for i in range(comp["frames"]):
+        at = i / max(1, comp["frames"] - 1)
+        new_scene(scene, TILE_UNITS)
+        parts = CONTROLS[comp["type"]](theme["palette"], at)
+        if comp["type"] in TURNS:
+            # All of it turns round the middle of the tile, clockwise, -135 to +135 degrees.
+            bpy.context.view_layer.update()
+            turn = Matrix.Rotation(math.radians(135 - 270 * at), 4, "Z")
+            for part in parts:
+                part.matrix_world = turn @ part.matrix_world
+        frame = os.path.join(HERE, ".cache", f"{comp['id']}_f{i:03d}.png")
+        scene.render.filepath = frame
+        bpy.ops.render.render(write_still=True)
+        tiles.append(read_rgba(frame))
+        bpy.ops.outliner.orphans_purge(do_recursive=True)
+    write_rgba(picture, np.vstack(tiles))
+    done()
+    print("[built]", picture)
 
-def build_knob_mesh(brass_mat, bakelite_mat):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.78, depth=0.14, location=(0, 0, 0.07))
-    skirt = bpy.context.active_object
-    skirt.data.materials.append(brass_mat)
-    add_bevel_weighted(skirt, width=0.012)
 
-    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.62, depth=0.36, location=(0, 0, 0.28))
-    body = bpy.context.active_object
-    body.data.materials.append(bakelite_mat)
-    add_bevel_weighted(body, width=0.02)
+def render_faceplate(scene, comps, theme, out_dir, force):
+    picture = os.path.join(out_dir, "faceplate.png")
+    size, plan, colours = comps["canvas"], comps["faceplate"], theme["palette"]
+    same, done = up_to_date("faceplate", [size, plan], theme, picture, force)
+    if same:
+        print("[kept]", picture)
+        return
+    scale = int(theme["render"]["faceplate_scale"])
+    scene.render.resolution_x, scene.render.resolution_y = size["width"] * scale, size["height"] * scale
+    # One unit is 100 pixels of the page. Boxes in the plan are left, top, width, height.
+    w, h, cheek = size["width"] / 100, size["height"] / 100, plan["cheek"] / 100
+    new_scene(scene, max(w, h), sun=2.75, sky=0.55, fill=False)
 
-    bpy.ops.mesh.primitive_cube_add(size=1.0, scale=(0.07, 0.56, 0.04), location=(0.0, 0.30, 0.465))
-    ptr = bpy.context.active_object
-    ptr.data.materials.append(brass_mat)
-    # Its origin goes to the knob's centre, so it turns round that and not round its own middle.
-    bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
-    return [skirt, body, ptr]
+    def box(left, top, width, height, grow=0.0):
+        return (left + width / 2) / 100 - w / 2, h / 2 - (top + height / 2) / 100, width / 100 + grow, height / 100 + grow
 
-def build_button_mesh(brass_mat, bakelite_mat, depressed):
-    z_off = 0.04 if depressed else 0.14
-    bpy.ops.mesh.primitive_cube_add(size=1.0, scale=(1.35, 0.52, 0.08), location=(0, 0, 0.04))
-    collar = bpy.context.active_object
-    collar.data.materials.append(brass_mat)
-    add_bevel_weighted(collar, width=0.01)
+    screw_brass, frame_brass = metal(colours["brass"], 0.34, aged=0.6), metal(colours["brass_frame"], 0.36, aged=0.55)
 
-    bpy.ops.mesh.primitive_cube_add(size=1.0, scale=(1.15, 0.38, 0.16), location=(0, 0, z_off))
-    cap = bpy.context.active_object
-    cap.data.materials.append(bakelite_mat)
-    add_bevel_weighted(cap, width=0.025)
-    return [collar, cap]
+    def screw(x, y, radius, floor, angle):
+        head = disc(radius, floor, floor + radius * 0.55, screw_brass, radius * 0.35, sides=48)
+        slot = slab(0, 0, radius * 1.75, radius * 0.26, floor + radius * 0.42, floor + radius * 0.60, plain("#0d0906", 0.9))
+        for part in (head, slot):
+            part.matrix_world = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(angle), 4, "Z")
 
-def build_switch_mesh(brass_mat, state_idx):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.34, depth=0.08, location=(0, 0, 0.04))
-    nut = bpy.context.active_object
-    nut.data.materials.append(brass_mat)
+    body = slab(0, 0, w - 2 * cheek + 0.04, h, 0, 0.50, walnut(colours["walnut"]), 0.0, 0.02)
+    for side in (-1, 1):
+        slab(side * (w / 2 - cheek / 2), 0, cheek - 0.02, h, 0, 0.66, walnut(colours["walnut_cheek"], upright=True), 0.03, 0.035)
+    slab(0, 0, w, h, -0.1, 0.02, plain("#0a0705", 0.9))
 
-    angle = -0.45 if state_idx == 0 else 0.45
-    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.08, depth=0.62, location=(0, 0, 0.32))
-    bat = bpy.context.active_object
-    bat.rotation_euler = (angle, 0.0, 0.0)
-    bat.data.materials.append(brass_mat)
-    return [nut, bat]
+    # The display: a hole, with a raised brass frame round it.
+    x, y, dw, dh = box(*plan["display"])
+    cut(body, x, y, dw - 0.04, dh - 0.04, 0.14, 1.0, corner=0.06)
+    frame = slab(x, y, dw + 0.06, dh + 0.06, 0.40, 0.60, frame_brass, 0.11, 0.035)
+    cut(frame, x, y, dw - 0.12, dh - 0.12, 0.0, 1.0, corner=0.06)
+    slab(x, y, dw, dh, 0.10, 0.18, plain("#080806", 0.5))
 
-def build_led_mesh(brass_mat, led_mat):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.28, depth=0.10, location=(0, 0, 0.05))
-    bezel = bpy.context.active_object
-    bezel.data.materials.append(brass_mat)
+    # Painted plates, let into the wood, each with its screws.
+    paint = painted_plate(colours["plate"], colours["plate_edge"])
+    for k, plate in enumerate(plan["plates"]):
+        x, y, pw, ph = box(*plate)
+        cut(body, x, y, pw + 0.05, ph + 0.05, 0.30, 1.0, corner=0.08)
+        slab(x, y, pw, ph, 0.20, 0.44, paint, 0.07, 0.022)
+        for i, (sx, sy) in enumerate(((-1, 1), (1, 1), (-1, -1), (1, -1))):
+            screw(x + sx * (pw / 2 - 0.085), y + sy * (ph / 2 - 0.085), 0.045, 0.43, 35 + 47 * i + 20 * k)
 
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=0.19, location=(0, 0, 0.11))
-    lens = bpy.context.active_object
-    lens.data.materials.append(led_mat)
-    return [bezel, lens]
+    # A well in the wood itself.
+    for well in plan["wells"]:
+        x, y, pw, ph = box(*well)
+        cut(body, x, y, pw, ph, 0.36, 1.0, corner=0.08)
+        slab(x, y, pw + 0.02, ph + 0.02, 0.28, 0.38, walnut(colours["walnut_well"]), 0.08)
 
-def build_fader_cap_mesh(bakelite_mat, brass_mat):
-    bpy.ops.mesh.primitive_cube_add(size=1.0, scale=(0.95, 0.34, 0.24), location=(0, 0, 0.12))
-    cap = bpy.context.active_object
-    cap.data.materials.append(bakelite_mat)
-    add_bevel_weighted(cap, width=0.02)
+    for i, (sx, sy) in enumerate(((-1, 1), (1, 1), (-1, -1), (1, -1))):
+        screw(sx * (w / 2 - cheek - 0.15), sy * (h / 2 - 0.13), 0.075, 0.50, 40 + 63 * i)
 
-    bpy.ops.mesh.primitive_cube_add(size=1.0, scale=(0.86, 0.04, 0.03), location=(0, 0, 0.245))
-    stripe = bpy.context.active_object
-    stripe.data.materials.append(brass_mat)
-    return [cap, stripe]
+    raw = os.path.join(HERE, ".cache", "faceplate.png")
+    scene.render.filepath = raw
+    bpy.ops.render.render(write_still=True)
+    write_rgba(picture, read_rgba(raw))
+    done()
+    print("[built]", picture)
 
-def render_component(scene, comp, theme, out_dir, cache_dir, force):
-    cid = comp["id"]
-    ctype = comp["type"]
-    frames = int(comp["frames"])
-    tile = int(comp["tile"])
 
-    payload = json.dumps({"comp": comp, "palette": theme["palette"], "render": theme["render"],
-                          "script": open(os.path.abspath(__file__)).read()}, sort_keys=True)
-    digest = hashlib.sha256(payload.encode()).hexdigest()[:16]
-    stamp_path = os.path.join(cache_dir, f"{cid}.sha256")
-    strip_path = os.path.join(out_dir, f"{cid}_strip.png")
+def solid_part(path, tile):
+    # Where the object is in its first frame: left, top, width, height, each 0 to 1 of the tile.
+    solid = read_rgba(path)[:tile, :, 3] > 0.98
+    across, down = np.where(solid.any(axis=0))[0], np.where(solid.any(axis=1))[0]
+    left, right, top, bottom = across[0] / tile, (across[-1] + 1) / tile, down[0] / tile, (down[-1] + 1) / tile
+    return [round(float(v), 4) for v in (left, top, right - left, bottom - top)]
 
-    if not force and os.path.exists(strip_path) and os.path.exists(stamp_path):
-        if open(stamp_path).read().strip() == digest:
-            print(f"[cache] {cid} -> {strip_path}")
-            return strip_path
 
-    scene.render.resolution_x = tile
-    scene.render.resolution_y = tile
-    scene.render.resolution_percentage = 100
+def write_manifests(comps, theme, out_dir):
+    strips = {c["id"]: {"file": c["id"] + "_strip.png", "type": c["type"], "frames": c["frames"], "tile": c["tile"]}
+              for c in comps["components"]}
+    with open(os.path.join(out_dir, "layout.json"), "w") as f:
+        json.dump({"theme": theme["name"], "canvas": comps["canvas"], "faceplate": "faceplate.png", "strips": strips}, f, indent=2)
+    page = {s["type"]: {"file": s["file"], "frames": s["frames"], "part": solid_part(os.path.join(out_dir, s["file"]), s["tile"]),
+                        "round": s["type"] in ROUND}
+            for s in strips.values() if os.path.exists(os.path.join(out_dir, s["file"]))}
+    with open(os.path.join(out_dir, "strips.js"), "w") as f:
+        f.write("// Generated by build_library.py. Do not edit.\nwindow.RUMINATION_STRIPS = " + json.dumps(page) + ";\n")
 
-    brass = make_brass_mat("RuminationBrass", theme["palette"]["brass_aged"])
-    bakelite = make_bakelite_mat("RuminationBakelite", theme["palette"]["bakelite_dark"])
-    glow_color = theme["palette"].get("amber_glow", [1.0, 0.71, 0.227, 1.0])
-
-    frame_paths = []
-    for i in range(frames):
-        setup_rig(scene, ortho_scale=2.2)
-        if ctype == "knob":
-            parts = build_knob_mesh(brass, bakelite)
-            t = 0.0 if frames <= 1 else i / (frames - 1)
-            ang = math.radians(135.0 - 270.0 * t)   # clockwise seen from above
-            for p in parts:
-                p.rotation_euler = (0.0, 0.0, ang)
-        elif ctype == "button":
-            build_button_mesh(brass, bakelite, depressed=(i > 0))
-        elif ctype == "switch":
-            build_switch_mesh(brass, state_idx=i)
-        elif ctype == "led":
-            led_mat = make_led_mat(f"RuminationLed_{i}", glow_color, active=(i > 0))
-            build_led_mesh(brass, led_mat)
-        elif ctype == "fader_cap":
-            build_fader_cap_mesh(bakelite, brass)
-        else:
-            raise ValueError(f"Unknown component type: {ctype}")
-
-        fp = os.path.join(cache_dir, f"{cid}_f{i:03d}.png")
-        render_rgba(scene, fp)
-        frame_paths.append(fp)
-
-    stitch_vertical(frame_paths, strip_path, tile)
-    with open(stamp_path, "w") as f:
-        f.write(digest + "\n")
-    print(f"[built] {cid} ({frames} frames) -> {strip_path}")
-    return strip_path
-
-def linear(color):
-    # The palette holds screen (sRGB) values; a material takes linear ones.
-    return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in color[:3]] + [color[3]]
-
-def add_box(x, y, z, width, height, depth, mat=None):
-    bpy.ops.mesh.primitive_cube_add(size=1.0, scale=(width, height, depth), location=(x, y, z))
-    box = bpy.context.active_object
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)   # even bevels
-    if mat:
-        box.data.materials.append(mat)
-    return box
-
-def cut(box, x, y, z, width, height, depth):
-    # Takes a block out of `box`. Before its bevel, so the cut's edges are rounded too.
-    cutter = add_box(x, y, z, width, height, depth)
-    cutter.hide_render = True
-    hole = box.modifiers.new("Cut", "BOOLEAN")
-    hole.operation = "DIFFERENCE"
-    hole.object = cutter
-
-def render_faceplate(scene, theme, size, out_dir):
-    scale = int(theme["render"].get("faceplate_scale", 2))
-    scene.render.resolution_x = size["width"] * scale
-    scene.render.resolution_y = size["height"] * scale
-    scene.render.resolution_percentage = 100
-    # The whole plate, edge to edge: one unit is 100 pixels of the page.
-    w, h = size["width"] / 100.0, size["height"] / 100.0
-    setup_rig(scene, ortho_scale=max(w, h))
-    # The lights are placed for one small part: spread them over the plate, and keep them out
-    # of its shine, or they show as white squares.
-    for light in [o for o in scene.objects if o.type == "LIGHT"]:
-        light.location = [v * 4.0 for v in light.location]
-        light.data.size *= 4.0
-        light.data.energy *= 16.0
-        light.visible_glossy = False
-    scene.camera.location.z = 30.0
-
-    def shade(colour, by):
-        return [c * by for c in colour[:3]] + [1.0]
-
-    walnut_colour = linear(theme["palette"]["walnut_cheek"])
-    enamel_colour = linear(theme["palette"]["enamel_green"])
-    walnut = make_panel_mat("RuminationWalnut", shade(walnut_colour, 0.45), shade(walnut_colour, 2.2),
-                            shade(walnut_colour, 5.0), grain=0.7, roughness=0.5, wear=0.6)
-    # Painted timber: the grain only just shows, and the edges are down to the wood.
-    enamel = make_panel_mat("RuminationEnamel", shade(enamel_colour, 0.75), shade(enamel_colour, 1.15),
-                            shade(walnut_colour, 4.0), grain=0.22, roughness=0.3, wear=0.8)
-    brass = make_brass_mat("RuminationBrass", theme["palette"]["brass_aged"])
-
-    add_bevel_weighted(add_box(0, 0, 0.175, w, h, 0.35, walnut), width=0.05)
-
-    # The page's own layout: 26 pixels of walnut each side, screws in the plate's corners.
-    plate = add_box(0, 0, 0.36, w - 0.52, h - 0.06, 0.12, enamel)
-
-    # The display's frame, where the page has its display (.oled-bezel), sunk into the plate.
-    # The plate's top is at 0.42, the frame's at 0.39.
-    d = size["display"]
-    dw, dh, rim = d["width"] / 100.0, d["height"] / 100.0, d["border"] / 100.0
-    dx, dy = d["x"] / 100.0 + dw / 2 - w / 2, h / 2 - d["y"] / 100.0 - dh / 2
-    cut(plate, dx, dy, 0.42, dw + 0.02, dh + 0.02, 0.16)
-    add_bevel_weighted(plate, width=0.02)
-    frame = add_box(dx, dy, 0.365, dw, dh, 0.05, brass)
-    cut(frame, dx, dy, 0.365, dw - 2 * rim, dh - 2 * rim, 0.2)
-    add_bevel_weighted(frame, width=0.012)
-
-    sx, sy = w / 2 - 0.26 - 0.13, h / 2 - 0.13
-    for x, y in [(-sx, sy), (sx, sy), (-sx, -sy), (sx, -sy)]:
-        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.065, depth=0.06, location=(x, y, 0.44))
-        screw = bpy.context.active_object
-        screw.data.materials.append(brass)
-
-    out_path = os.path.join(out_dir, "faceplate.png")
-    render_rgba(scene, out_path, feather=False)
-    print(f"[built] faceplate -> {out_path}")
 
 def main():
     args = parse_args()
-    here = os.path.dirname(os.path.abspath(__file__))
-    theme = json.load(open(os.path.join(here, "theme.json")))
-    comps = json.load(open(os.path.join(here, "components.json")))
-    out_dir = args.out
-    cache_dir = os.path.join(here, ".cache")
-    os.makedirs(out_dir, exist_ok=True)
-    os.makedirs(cache_dir, exist_ok=True)
-
+    theme = json.load(open(os.path.join(HERE, "theme.json")))
+    comps = json.load(open(os.path.join(HERE, "components.json")))
+    if args.samples:
+        theme["render"]["samples"] = args.samples
+    os.makedirs(args.out, exist_ok=True)
+    os.makedirs(os.path.join(HERE, ".cache"), exist_ok=True)
     scene = bpy.context.scene
-    configure_cycles(scene, theme)
+    configure(scene, theme["render"])
+    for comp in comps["components"]:
+        if args.only in ("", comp["id"]):
+            render_strip(scene, comp, theme, args.out, args.force)
+    if args.only in ("", "faceplate"):
+        render_faceplate(scene, comps, theme, args.out, args.force)
+    write_manifests(comps, theme, args.out)
+    print("Wrote", os.path.join(args.out, "layout.json"), "and strips.js")
 
-    selected = [c for c in comps["components"] if not args.only or c["id"] == args.only]
-    for comp in selected:
-        render_component(scene, comp, theme, out_dir, cache_dir, args.force)
-    strips = {comp["id"]: {"file": f"{comp['id']}_strip.png", "type": comp["type"],
-                           "frames": comp["frames"], "tile": comp["tile"]}
-              for comp in comps["components"]}
-
-    if not args.only:
-        render_faceplate(scene, theme, comps["faceplate"], out_dir)
-
-    manifest = {
-        "theme": theme["name"],
-        "canvas": comps["canvas"],
-        "faceplate": "faceplate.png",
-        "strips": strips
-    }
-    with open(os.path.join(out_dir, "layout.json"), "w") as f:
-        json.dump(manifest, f, indent=2)
-    print(f"Wrote {out_dir}/layout.json")
 
 if __name__ == "__main__":
     main()
