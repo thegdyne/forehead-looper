@@ -28,7 +28,7 @@ public:
     {
         std::array<bool, count> fire {};
         bool reset = false;
-        float mix = 1.0f;   // how much of the folding and ringing is heard
+        float mix = 1.0f;   // how much a burst does, to the sound, the head and the attractor. 0 is off
     };
 
     void prepare (double rate)
@@ -52,18 +52,21 @@ public:
     void advance (double seconds, const Settings& now, Lorenz& lorenz) noexcept
     {
         mix = now.mix;
-        // Reset empties them, and keeps them empty while it is held.
-        if (now.reset)
+        // Reset empties them and keeps them empty while it is held. So does Mix at 0.
+        const bool off = now.reset || mix < 0.001f;
+        if (off)
             for (auto& c : capacitors)
             {
-                if (!was.reset)
+                if (!wasOff)
                     c.empty();
                 c.charge = c.burst = 0.0f;
             }
-        for (std::size_t h = 0; h < count; ++h)
-            if ((now.fire[h] && !was.fire[h]) || capacitors[h].charge >= 1.0f)
-                fire (h, lorenz);
+        else
+            for (std::size_t h = 0; h < count; ++h)
+                if ((now.fire[h] && !was.fire[h]) || capacitors[h].charge >= 1.0f)
+                    fire (h, lorenz);
         was = now;
+        wasOff = off;
 
         for (sinceStep += seconds; sinceStep >= stepSeconds; sinceStep -= stepSeconds)
             for (auto& c : capacitors)
@@ -108,15 +111,22 @@ public:
         return send;
     }
 
-    Throw thrown (std::size_t h) const noexcept { return capacitors[h].burst > quiet ? capacitors[h].thrown : Throw {}; }
+    Throw thrown (std::size_t h) const noexcept
+    {
+        const auto& c = capacitors[h];
+        if (c.burst <= quiet)
+            return {};
+        return { c.thrown.position * mix, c.thrown.size * mix, c.thrown.semitones * mix, c.thrown.pan * mix };
+    }
     float charge (std::size_t h) const noexcept { return std::min (1.0f, capacitors[h].charge); }
     float burst (std::size_t h) const noexcept { return capacitors[h].burst; }
+    // All of them together, as far as Mix lets them act.
     float bursts() const noexcept
     {
         auto sum = 0.0f;
         for (const auto& c : capacitors)
             sum += c.burst;
-        return sum;
+        return sum * mix;
     }
 
 private:
@@ -161,7 +171,7 @@ private:
         c.fold = 1.0f + random() * 0.3f;
         c.ring = 0.8f + random() * 0.2f;
         // Each head pushes the attractor its own way.
-        constexpr double push = 3.0;
+        const auto push = 3.0 * static_cast<double> (mix);
         lorenz.kick (h == 0 ? push : h == 1 ? -push : 0.0, h == 2 ? push : h == 3 ? -push : 0.0);
     }
 
@@ -185,6 +195,7 @@ private:
 
     std::array<Capacitor, count> capacitors;
     Settings was;
+    bool wasOff = false;
     float mix = 1.0f, loudness = 0.0f, toEffects = 0.0f, attack = 0.04f, release = 0.0008f;
     double sinceStep = 0.0;
     std::uint32_t seed = 0x9e3779b9u;

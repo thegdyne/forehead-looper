@@ -186,4 +186,15 @@ TEST_CASE ("Capacitors: charge as the head goes round, fire, throw the head abou
     CHECK (live ("rho")[0] > 35.0f);
     run (192000, 0.0f);
     CHECK (live ("burst")[2] < 0.01f);
+
+    // Mix at 0 is off: nothing charges or fires, and the attractor isn't stirred.
+    settings.capacitors.mix = 0.0f;
+    settings.capacitors.fire = { true, true, false, true };
+    for (int i = 0; i < 100; ++i)
+    {
+        run (960, 0.0f);
+        REQUIRE (live ("charge")[0] < 0.6f);
+        REQUIRE (live ("burst")[0] + live ("burst")[1] + live ("burst")[3] < 0.001f);
+        REQUIRE (live ("rho")[0] < 28.001f);
+    }
 }
