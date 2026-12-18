@@ -43,7 +43,7 @@ inline constexpr params::FloatParameter head2Vol { "head2_vol", "H2 Vol", 0.0f, 
 inline constexpr params::FloatParameter head3Vol { "head3_vol", "H3 Vol", 0.0f, 100.0f, 85.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head4Vol { "head4_vol", "H4 Vol", 0.0f, 100.0f, 85.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter mix { "mix", "In/Buf", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter lorenzSpeed { "lorenz_speed", "Lorenz Speed", 0.05f, 4.0f, 0.85f, 1.0f, "x", 1 };
+inline constexpr params::FloatParameter lorenzSpeed { "lorenz_speed", "Lorenz Speed", 0.001f, 4.0f, 0.85f, 0.25f, "x", 1 };
 inline constexpr params::FloatParameter capMix { "cap_mix", "Capacitor Mix", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter modF1 { "mod_f1", "F1 Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter modF2 { "mod_f2", "F2 Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
