@@ -307,6 +307,36 @@ TEST_CASE ("Looper: Input sets the level, and the page hears about it", "[capsul
     CHECK (biggest (values["wave"], 150) == 0.0f);   // the second half is silent
 }
 
+TEST_CASE ("Looper: the Lorenz sources move a head's controls only where its attenuverters say", "[capsule][looper]")
+{
+    Rig rig;
+    rig.settings.lorenzSpeed = 4.0f;
+    rig.run (4800, [] (int) { return 0.5f; });   // so the join is steady too
+    rig.settings.loop.record = true;
+    rig.run (9600, [] (int) { return 0.5f; });
+    rig.settings.loop.record = false;
+    rig.quiet (9600);
+    rig.quiet (96000);
+    CHECK (*std::ranges::min_element (rig.out) == Catch::Approx (0.5f));
+
+    rig.settings.modulation[0].volume = -1.0f;
+    rig.quiet (960000);
+    const auto [low, high] = std::ranges::minmax_element (rig.out);
+    CHECK (*high - *low > 0.1f);
+
+    // Pan moves the head from side to side.
+    rig.settings.modulation[0] = {};
+    rig.settings.modulation[0].pan = 1.0f;
+    float apart = 0.0f;
+    for (int i = 0; i < 2000; ++i)
+    {
+        std::array<float, 480> l {}, r {};
+        rig.capsule.process (l.data(), r.data(), 480, rig.settings);
+        apart = std::max (apart, std::abs (l.back() - r.back()));
+    }
+    CHECK (apart > 0.1f);
+}
+
 TEST_CASE ("Looper: the loop survives a prepare at the same rate", "[capsule][looper]")
 {
     Rig rig;

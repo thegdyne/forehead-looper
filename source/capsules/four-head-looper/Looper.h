@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <memory>
 #include <mutex>
+#include <numbers>
 #include <span>
 #include <vector>
 
@@ -43,6 +44,11 @@ public:
         float volume = 0.85f;
         bool loop = false;
         bool trigger = false;
+        float pan = 0.0f;        // -1 left to 1 right
+    };
+    struct Frame
+    {
+        float left = 0.0f, right = 0.0f;
     };
     struct Settings
     {
@@ -73,7 +79,7 @@ public:
         empty();
     }
 
-    // The controls, once per block, before its samples.
+    // The controls, before the samples they apply to. Call it every few samples while they move.
     void update (const Settings& now) noexcept
     {
         for (std::size_t h = 0; h < heads.size(); ++h)
@@ -116,12 +122,18 @@ public:
     }
 
     // One sample in, the sum of the heads out.
-    float process (float in) noexcept
+    Frame process (float in) noexcept
     {
-        float out = 0.0f;
+        Frame out;
         if (length > 0)
             for (auto& head : heads)
-                out += render (head);
+            {
+                const auto sample = render (head);
+                head.left += (head.leftTarget - head.left) * glide;
+                head.right += (head.rightTarget - head.right) * glide;
+                out.left += sample * head.left;
+                out.right += sample * head.right;
+            }
         write (in);
         before[static_cast<std::size_t> (beforeIndex)] = in;
         if (++beforeIndex == margin)
@@ -182,6 +194,7 @@ private:
         double step = 1.0;        // samples per sample, negative backwards
         int fade = 1;             // samples a crossfade takes with this window and pitch
         float target = 0.0f, gain = 0.0f;
+        float leftTarget = 1.0f, rightTarget = 1.0f, left = 1.0f, right = 1.0f;
         bool loops = false;
         // The place it is fading away from.
         bool leaving = false;
@@ -243,6 +256,14 @@ private:
         auto& head = heads[h];
         head.target = s.volume;
         head.loops = s.loop;
+        // Constant power, with the centre at full level on both sides.
+        head.leftTarget = head.rightTarget = 1.0f;
+        if (std::abs (s.pan) > 0.001f)
+        {
+            const auto angle = (std::clamp (s.pan, -1.0f, 1.0f) + 1.0f) * 0.25f * std::numbers::pi_v<float>;
+            head.leftTarget = std::cos (angle) * std::numbers::sqrt2_v<float>;
+            head.rightTarget = std::sin (angle) * std::numbers::sqrt2_v<float>;
+        }
         if (length == 0)
             return;
         static constexpr std::array anchors { 0.0, 0.25, 0.52, 0.78 };
@@ -254,9 +275,7 @@ private:
         const auto offset = h == 0 ? static_cast<double> (s.position) : anchors[h] + s.position - size * 0.5;
         head.start = std::clamp (offset, 0.0, 1.0 - size) * total;
         head.end = head.start + size * total;
-        // A CC has no exact centre: 64 of 127 is a little sharp. Near enough to none is none.
-        const auto semitones = std::abs (s.semitones) < 0.2f ? 0.0 : static_cast<double> (s.semitones);
-        const auto speed = std::pow (2.0, semitones / 12.0);
+        const auto speed = std::pow (2.0, static_cast<double> (s.semitones) / 12.0);
         head.step = s.size < 0.0f ? -speed : speed;
         head.fade = std::clamp (static_cast<int> ((head.end - head.start) / (2.0 * speed)), 1, fadeSamples);
     }

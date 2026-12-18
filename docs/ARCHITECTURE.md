@@ -50,8 +50,9 @@ optional `notSaved` list (a record button, triggers) are neither saved nor loade
 `Capsule::process`: Input (-24 to +24 dB), then the meter's peaks, then the loop, then In/Buf
 between the input and the loop. `Looper.h` has the loop (mono, up to 300 s, allocated in
 `prepare`, kept when the rate doesn't change) and its four heads; its opening comment says how
-REC, overdub, Clear, Loop and Trig behave. REV, DLY, SLIP, the Lorenz modulation, the capacitors
-and the Mark buttons are parameters with no DSP behind them yet. The loop's audio is not saved.
+REC, overdub, Clear, Loop and Trig behave. `Lorenz.h` is the four modulation sources, run in audio
+time; `Capsule::modulated` adds them to the heads' controls every 32 samples. REV, DLY, SLIP (and
+the modulation of F1 to F6), the capacitors and the Mark buttons are parameters with no DSP behind them yet. The loop's audio is not saved.
 
 ## MIDI
 

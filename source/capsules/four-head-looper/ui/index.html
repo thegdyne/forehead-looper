@@ -873,6 +873,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let burstSum = 0.0;
 
   function fireFSUBurst(h) {
+    if (plugin) return;   // no capacitors in the plugin yet
     capCharge[h] = 0;
     burstLevel[h] = 1.0;
     fsuFlash[h] = 18;
@@ -1031,6 +1032,22 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!Number.isFinite(lx) || !Number.isFinite(ly) || !Number.isFinite(lz)) {
       lx = 0.1; ly = 0.0; lz = 0.0;
     }
+    readSources();
+  }
+
+  // In the plugin the attractor runs with the audio and sends its position 30 times a second:
+  // glide towards it, so the trace stays smooth in between.
+  let lorenzAt = null;
+  function followLorenz() {
+    if (!lorenzAt) return;
+    lx += (lorenzAt[0] - lx) * 0.4;
+    ly += (lorenzAt[1] - ly) * 0.4;
+    lz += (lorenzAt[2] - lz) * 0.4;
+    readSources();
+  }
+
+  // Q1 to Q4 (the same in Lorenz.h)
+  function readSources() {
     qVals[0] = Math.max(-1, Math.min(1, lx / 20.0));
     qVals[1] = Math.max(-1, Math.min(1, ly / 26.0));
     qVals[2] = Math.max(-1, Math.min(1, (lz - 25.0) / 20.0));
@@ -1039,7 +1056,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getModulatedParam(id) {
     const base = paramMap.get(id).getScaledValue();
-    if (plugin) return base;   // the plugin has no modulation yet: show what is heard
+    if (plugin && SHARED_SLOT_IDS.includes(id)) return base;   // no effects in the plugin yet, so nothing moves them
     const def = paramMap.get(id).def;
     const att = modAtt.get(id) || 0;
     const src = qVals[HARDWIRED_SOURCE[id] ?? 0];
@@ -1053,7 +1070,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function getHeadPan(h) {
-    if (plugin) return 0;
     const id = `head${h + 1}_pan`;
     const att = modAtt.get(id) || 0;
     const src = qVals[HARDWIRED_SOURCE[id]];
@@ -1808,7 +1824,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const lCtx = lCanvas.getContext("2d");
   function renderLorenz() {
     stepBrownianRelease();
-    stepLorenz(lorenzSpeed);
+    if (plugin) followLorenz(); else stepLorenz(lorenzSpeed);
 
     const W = lCanvas.width, H = lCanvas.height;
     const px = W * 0.5 + (lx / 28.0) * (W * 0.42);
@@ -1912,7 +1928,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const wb = getBaseHeadWindow(h);
       const w = getHeadWindow(h), col = HEAD_COLORS[h];
       const bLvl = burstLevel[h];
-      const isModded = !plugin && (modAtt.get(`head${h+1}_pos`) !== 0) || (modAtt.get(`head${h+1}_size`) !== 0) || (bLvl > 0.005);
+      const isModded = (modAtt.get(`head${h+1}_pos`) !== 0) || (modAtt.get(`head${h+1}_size`) !== 0) || (bLvl > 0.005);
       const bx1 = wb.start * W, bx2 = wb.end * W;
       const x1 = w.start * W, x2 = w.end * W, yb = 8 + h * 32;
       if (isModded) {
@@ -2084,6 +2100,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (peak >= 1) clipUntil = performance.now() + 1500;
       });
       loopState = live.state[0];
+      lorenzAt = live.lorenz;
       [recordedSec, sampleRate] = live.length;
       live.heads.forEach((at, h) => { phases[h] = at; headPlaying[h] = live.playing[h] > 0.5; });
       if (changed.includes("wave")) wavePeaks.set(live.wave);
