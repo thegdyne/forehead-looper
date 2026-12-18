@@ -48,7 +48,7 @@ TEST_CASE ("Effects: DLY repeats the input at its time, and Wet On stops it hear
 {
     Rig rig (capsule::Effects::dly);
     rig.settings.effects.faders[capsule::Effects::dly] = { 100.0f, 50.0f, 0.0f, 100.0f, 0.0f, 100.0f };
-    rig.run (9600, 0.0f);
+    rig.run (48000, 0.0f);   // the time gets there like tape
     rig.run (480, 0.25f);
     rig.run (9600, 0.0f);
     CHECK (std::abs (rig.left[2000]) < 0.01f);
@@ -61,6 +61,21 @@ TEST_CASE ("Effects: DLY repeats the input at its time, and Wet On stops it hear
     rig.run (480, 0.25f);
     rig.run (9600, 0.0f);
     CHECK (biggest (rig.left) < 0.01f);
+}
+
+TEST_CASE ("Effects: DLY's repeats go left, right at full Ping-Pong, under the dry sound", "[capsule][effects]")
+{
+    Rig rig (capsule::Effects::dly);
+    rig.settings.effects.faders[capsule::Effects::dly] = { 100.0f, 50.0f, 100.0f, 100.0f, 0.0f, 35.0f };
+    rig.run (48000, 0.0f);
+    rig.run (480, 0.25f);
+    CHECK (rig.left[240] == Catch::Approx (0.25f).margin (0.001));   // the dry sound isn't turned down
+    rig.run (9600, 0.0f);
+    const auto first = static_cast<std::size_t> (4800 - 240), second = static_cast<std::size_t> (9600 - 240);
+    CHECK (rig.left[first] > 0.1f);
+    CHECK (std::abs (rig.right[first]) < 0.01f);
+    CHECK (rig.right[second] > 0.05f);
+    CHECK (std::abs (rig.left[second]) < 0.01f);
 }
 
 TEST_CASE ("Effects: a synced delay follows the host's tempo", "[capsule][effects]")

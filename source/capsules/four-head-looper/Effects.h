@@ -83,7 +83,9 @@ private:
     Looper::Frame last, previous, latest;
 };
 
-// DLY: the v25 page's ping-pong delay.
+// DLY: a stereo delay. Ping-Pong 0 repeats the input where it is; 100 sends the repeats left,
+// right, left. Three lines make that: what is in the middle, what is at the sides, and a part
+// that swaps sides each time round.
 class Echo
 {
 public:
@@ -100,11 +102,11 @@ public:
     {
         rate = newRate;
         const auto length = static_cast<int> ((longestSeconds + 0.05) * rate);
-        left = timelooper::TickLine (length);
-        right = timelooper::TickLine (length);
-        glide = at48k (0.0025f, rate);
-        delay = 0.34 * rate;
-        lowLeft = lowRight = 0.0f;
+        for (auto& part : parts)
+            part = Part { timelooper::TickLine (length), 0.0f };
+        glide = 1.0 / (0.05 * rate);
+        smoothing = at48k (0.002f, rate);
+        starting = true;
     }
 
     void set (const Settings& s) noexcept
@@ -112,41 +114,59 @@ public:
         settings = s;
         target = std::clamp (static_cast<double> (s.seconds), 0.002, longestSeconds) * rate;
         damping = at48k (0.08f + 0.88f * s.tone, rate);
+        if (starting)
+        {
+            delay = target;
+            across = s.pingPong;
+            starting = false;
+        }
     }
 
     Looper::Frame tick (Looper::Frame in) noexcept
     {
-        // A new time glides there, bending the pitch like tape.
-        delay += (target - delay) * static_cast<double> (glide);
+        // A new time is reached like tape changing speed: never by more than half, so turning
+        // Time bends the repeats instead of tearing through them.
+        delay += std::clamp ((target - delay) * glide, -0.5, 0.5);
+        across += (settings.pingPong - across) * smoothing;
         wobble += 1.375 / rate;
         wobble -= std::floor (wobble);
         const auto flutter = std::sin (2.0 * std::numbers::pi * wobble) * static_cast<double> (settings.flutter) * 0.001 * rate;
         const auto at = std::max (2.0, delay + flutter);
-        const auto tapLeft = read (left, at), tapRight = read (right, at);
 
-        if (settings.hold)
-        {
-            // Round and round as it is: nothing in, nothing lost.
-            lowLeft = tapLeft;
-            lowRight = tapRight;
-            left.write (tapLeft);
-            right.write (tapRight);
-        }
-        else
-        {
-            lowLeft += (tapLeft - lowLeft) * damping;
-            lowRight += (tapRight - lowRight) * damping;
-            const auto across = settings.pingPong;
-            const auto backLeft = lowLeft + across * (lowRight - lowLeft);
-            const auto backRight = lowRight + across * (lowLeft - lowRight);
-            left.write (std::tanh (in.left + settings.feedback * backLeft));
-            right.write (std::tanh (in.right * (1.0f - 0.65f * across) + settings.feedback * backRight));
-        }
-        constexpr float makeUp = 1.6788f;   // 4.5 dB, so an echo is as loud as what made it
-        return { std::tanh (tapLeft * makeUp), std::tanh (tapRight * makeUp) };
+        const auto middle = 0.5f * (in.left + in.right), side = 0.5f * (in.left - in.right);
+        const auto a = turn (parts[0], at, middle, 1.0f);
+        const auto b = turn (parts[1], at, side * (1.0f - across), 1.0f);
+        const auto c = turn (parts[2], at, middle * across, -1.0f);
+        // As loud in all, however far apart the repeats are.
+        const auto level = 1.0f / std::sqrt (1.0f + across * across);
+        return { level * (a + b + c), level * (a - b - c) };
     }
 
 private:
+    struct Part
+    {
+        timelooper::TickLine line { 1 };
+        float low = 0.0f;
+    };
+
+    // One part, once: its repeat, and what goes round again. `sign` -1 swaps sides.
+    float turn (Part& part, double at, float in, float sign) noexcept
+    {
+        const auto tap = read (part.line, at);
+        if (settings.hold)
+        {
+            // Round and round as it is: nothing in, nothing lost.
+            part.low = tap;
+            part.line.write (sign * tap);
+        }
+        else
+        {
+            part.low += (tap - part.low) * damping;
+            part.line.write (std::tanh (in + sign * settings.feedback * part.low));
+        }
+        return tap;
+    }
+
     // `at` samples ago, before this sample is written.
     static float read (const timelooper::TickLine& line, double at) noexcept
     {
@@ -155,10 +175,11 @@ private:
         return a + (b - a) * static_cast<float> (at - whole);
     }
 
-    double rate = 48000.0, delay = 16320.0, target = 16320.0, wobble = 0.0;
+    double rate = 48000.0, delay = 16320.0, target = 16320.0, wobble = 0.0, glide = 0.0004;
     Settings settings;
-    timelooper::TickLine left { 1 }, right { 1 };
-    float glide = 0.0025f, damping = 0.8f, lowLeft = 0.0f, lowRight = 0.0f;
+    std::array<Part, 3> parts;
+    float smoothing = 0.002f, damping = 0.8f, across = 0.55f;
+    bool starting = true;
 };
 
 // SLIP: the v25 page's pitch shifter and phrase follower, after Time Looper's WetSlip. Each voice
@@ -328,7 +349,8 @@ public:
     struct Out
     {
         Looper::Frame wet;
-        float dry = 1.0f;   // DLY and SLIP turn the input and the loop down as they come up
+        Looper::Frame recorded;   // the part that goes into the loop: not DLY, which hears the loop again
+        float dry = 1.0f;         // DLY and SLIP turn the input and the loop down as they come up
     };
 
     // `burst` is what the capacitors send: it goes in whatever Wet On says.
@@ -351,17 +373,26 @@ public:
         const auto toSlip = send (slip, 1.0f, 0.65f);
         const std::array<Looper::Frame, modeCount> returns {
             reverb.tick (send (rev, toReverb, loopToReverb)),
-            echo.tick (send (dly, 1.0f, 0.65f)),
+            echo.tick (send (dly, 1.0f, 1.0f)),
             follower.tick (0.5f * (toSlip.left + toSlip.right)),
         };
 
         Out out;
         for (std::size_t m = 0; m < modeCount; ++m)
         {
-            const auto level = weight[m] * amount[m];
+            // DLY's Wet Mix brings the repeats up over the dry sound to half way, then takes the
+            // dry sound down.
+            const auto level = weight[m] * (m == dly ? std::min (1.0f, 2.0f * amount[m]) : amount[m]);
             out.wet.left += level * returns[m].left;
             out.wet.right += level * returns[m].right;
-            if (m != rev)
+            if (m == dly)
+            {
+                out.dry -= weight[m] * on[m] * std::max (0.0f, 2.0f * amount[m] - 1.0f);
+                continue;
+            }
+            out.recorded.left += level * returns[m].left;
+            out.recorded.right += level * returns[m].right;
+            if (m == slip)
                 out.dry -= 0.88f * level * on[m];
         }
         return out;

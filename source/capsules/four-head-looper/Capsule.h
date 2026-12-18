@@ -165,8 +165,8 @@ public:
             const auto mono = 0.5f * (l + r);
             capacitors.listen (mono);
             const auto loop = looper.play ([this] (std::size_t h, float sample, bool wentRound) { return capacitors.process (h, sample, wentRound); });
-            const auto [wet, dry] = effects.process ({ l, r }, loop, capacitors.takeSend());
-            looper.record (mono + 0.5f * (wet.left + wet.right));
+            const auto [wet, recorded, dry] = effects.process ({ l, r }, loop, capacitors.takeSend());
+            looper.record (mono + 0.5f * (recorded.left + recorded.right));
             left[i] = dry * (l * (1.0f - mix) + loop.left * mix) + wet.left;
             right[i] = dry * (r * (1.0f - mix) + loop.right * mix) + wet.right;
         }

@@ -19,7 +19,7 @@ inline constexpr params::FloatParameter dlyFeedback { "dly_feedback", "Dly Feedb
 inline constexpr params::FloatParameter dlyPingpong { "dly_pingpong", "Dly Ping-Pong", 0.0f, 100.0f, 55.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyDamping { "dly_damping", "Dly Damping", 0.0f, 100.0f, 82.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyFlutter { "dly_flutter", "Dly Flutter", 0.0f, 100.0f, 18.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter dlyAmt { "dly_amt", "Dly Wet Mix", 0.0f, 100.0f, 55.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter dlyAmt { "dly_amt", "Dly Wet Mix", 0.0f, 100.0f, 35.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter slipTime { "slip_time", "Slip Time", 3.0f, 500.0f, 80.0f, 1.0f, "ms", 1 };
 inline constexpr params::FloatParameter slipFeedback { "slip_feedback", "Slip Feedback", 0.0f, 95.0f, 30.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter slipPitch { "slip_pitch", "Slip Pitch", -12.0f, 12.0f, 0.0f, 1.0f, "st", 1 };
