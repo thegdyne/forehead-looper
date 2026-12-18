@@ -254,7 +254,8 @@ Lab.sketch = (() => {
       context = new AudioContext({ latencyHint: "interactive" });
       const written = document.getElementById("sound").textContent, code = `${written}\n;(${soundThread})();`;
       new Function(written);   // a typing mistake is explained here; the sound thread wouldn't say
-      await context.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+      // As a data address: from a page opened off the disk, Chrome won't load a blob here.
+      await context.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code));
       const values = Object.fromEntries(Object.entries(controls).map(([id, c]) => [id, c.getScaledValue()]));
       const blocks = Uint8Array.from(atob(window.RUMINATION_SOUND), ch => ch.charCodeAt(0));
       node = new AudioWorkletNode(context, "sketch", { outputChannelCount: [2], processorOptions: { values, blocks } });
