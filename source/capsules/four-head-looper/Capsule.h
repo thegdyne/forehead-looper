@@ -1,9 +1,9 @@
 #pragma once
 
-#include "Capacitors.h"
+#include "../../library/rumination-lab/sound/Capacitors.h"
+#include "../../library/rumination-lab/sound/Looper.h"
+#include "../../library/rumination-lab/sound/Lorenz.h"
 #include "Effects.h"
-#include "Looper.h"
-#include "Lorenz.h"
 #include "Parameters.h"
 #include <limits>
 #include <tuple>
@@ -16,6 +16,8 @@
 // with an input meter. Its Mark buttons do nothing yet.
 namespace capsule
 {
+using rumination::Capacitors, rumination::Looper, rumination::Lorenz;
+
 // The window's opening size, 0.8 of the page's stage (1180 x 990): the page scales itself to fit.
 inline constexpr int editorWidth = 944;
 inline constexpr int editorHeight = 792;

@@ -1,13 +1,13 @@
 #pragma once
 
-#include "../../library/timelooper/TickMath.h"
+#include "../../timelooper/TickMath.h"
 #include "Lorenz.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 
-namespace capsule
+namespace rumination
 {
 // One capacitor per head. Each time the head goes round its window the capacitor charges, more
 // when what it plays or the input is loud. Full, it fires a burst: the head is wavefolded and fed

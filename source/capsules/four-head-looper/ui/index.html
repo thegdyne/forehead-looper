@@ -6,39 +6,13 @@
 <title>Four Head Looper - Peculiar Instruments (Single-Pane v25)</title>
 <!-- The link to the plugin. Opened in a browser there is no such file: the page runs alone. -->
 <script type="module" src="./plugin/plugin.js"></script>
-<!-- The sizes and crops of the pictures, written with them by build_library.py. -->
-<script src="./assets/strips.js"></script>
+<!-- The panel parts. These addresses work from disk and in the plugin (source/ui/PageFiles.cmake). -->
+<link rel="stylesheet" href="../../../library/rumination-lab/page/lab.css">
+<script src="../../../library/rumination-lab/page/parts/strips.js"></script>
+<script src="../../../library/rumination-lab/page/lab.js"></script>
 <style>
-  :root {
-    --walnut: #2a160b;
-    --enamel: #193526;
-    --cream: #f2e8cc;
-    --cream-dim: rgba(233, 208, 160, 0.82);
-    --brass-hi: #f5e2a3;
-    --brass-mid: #c59b43;
-    --brass-lo: #6e521b;
-    --oled-bg: #040608;
-    --amber: #ffb53a;
-    --cyan: #6fcfe6;
-    --coral: #ff5a3c;
-    --label: "Avenir Next", "Gill Sans", "Carlito", "Trebuchet MS", sans-serif;
-    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-    /* The light is warm and from the top left, so every shadow falls down and right. */
-    --dark: linear-gradient(180deg, #2f2a22 0%, #25211a 45%, #1c1813 100%);
-    --lit: radial-gradient(ellipse 70% 120% at 50% 45%, #ffe2a6 0%, #fbcf85 55%, #e2a45a 100%);
-    --edge: 1px solid #6b5535;
-    --slot: inset 1px 2px 5px #000, inset 0 0 0 1px rgba(0,0,0,0.7), 0 1px 0 rgba(255,225,175,0.16);
-    --ground: 1px 2px 2px rgba(0,0,0,0.7), 4px 8px 11px rgba(0,0,0,0.6);
-    --ground-small: 1px 1px 1px rgba(0,0,0,0.7), 2px 4px 6px rgba(0,0,0,0.6);
-    --raised: inset 0 1px 0 rgba(255,232,196,0.2), inset 0 -1px 1px rgba(0,0,0,0.6), 0 0 0 1px #0d0a07, 1px 3px 5px rgba(0,0,0,0.65);
-    --glow: 0 0 0 1px #5a3415, 0 0 12px rgba(255,140,45,0.55), 0 2px 5px rgba(0,0,0,0.6);
-  }
-  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-  html, body {
-    margin: 0; padding: 0; width: 100%; height: 100%;
-    background: #0d0e0c; display: flex; align-items: center; justify-content: center;
-    overflow: hidden; font-family: var(--label); color: var(--cream);
-  }
+  /* The panel. Its boxes are drawn in faceplate.png: ../panel.json has the same numbers. */
+  .stage { width: 1180px; height: 990px; background-image: url("./assets/faceplate.png"); }
   .utility-bar {
     position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
     display: flex; gap: 8px; align-items: center; z-index: 1000;
@@ -61,60 +35,11 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     display: none; z-index: 1001; align-items: center; gap: 12px;
   }
-  .stage-wrap { width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; }
-  .stage {
-    width: 1180px; height: 990px; position: relative;   /* the boxes below are drawn in faceplate.png: components.json has the same numbers */
-    transform-origin: center center;
-    display: flex; align-items: stretch; border-radius: 10px;
-    box-shadow: 0 30px 70px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.12);
-    background: #5a3218 url("./assets/faceplate.png") center / 100% 100% no-repeat;
-  }
-  /* The light on the chassis: over faceplate.png, under every control. */
-  .stage::before {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    background:
-      radial-gradient(ellipse 80% 60% at 14% 2%, rgba(255,205,140,0.13), transparent 70%),
-      radial-gradient(ellipse 90% 90% at 47% 44%, transparent 58%, rgba(0,0,0,0.34) 100%);
-  }
-  /* Glass over a display: shade at the edges and a sheen across the corner. */
-  .oled-screen::after, .lorenz-scope-wrap::after {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    background: radial-gradient(circle 640px at -60px -420px, rgba(255,238,210,0.17) 0%, rgba(255,238,210,0.12) 99%, transparent 100%);
-    box-shadow: inset 4px 6px 14px rgba(0,0,0,0.9), inset 0 0 0 1px #000;
-  }
-  .lorenz-scope-wrap::after { background: radial-gradient(circle 190px at -10px -95px, rgba(255,238,210,0.17) 0%, rgba(255,238,210,0.11) 99%, transparent 100%); }
-  .cheek { width: 26px; align-self: stretch; }   /* the walnut and the screws are in faceplate.png */
+  .cheek { width: 26px; align-self: stretch; }
+  /* the walnut and the screws are in faceplate.png */
   .faceplate {
     flex: 1; min-width: 0; position: relative; padding: 12px 20px 20px 20px;
     display: flex; flex-direction: column; gap: 11px;
-  }
-  /* A picture strip (STRIPS, below): the frames are stacked, and moving the picture up by whole
-     tiles shows one. Knobs do it from the script; the two-frame ones by what is on or pressed. */
-  .strip { position: relative; display: block; overflow: hidden; pointer-events: none; }
-  .strip.round { border-radius: 50%; }
-  .strip img { display: block; max-width: none; }
-  .loop-dot.on img { transform: translateY(calc(-1 * var(--tile))); }
-
-  .header {
-    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-    padding: 0 18px 0 22px; height: 30px; flex-shrink: 0;
-  }
-  .nameplate {
-    justify-self: center; position: relative; padding: 2px 34px; border-radius: 999px;
-    background: linear-gradient(180deg, #a98b55 0%, #8d7040 45%, #6d5329 100%); color: #17100a;
-    border: 1px solid #c9a868; box-shadow: inset 0 1px 0 rgba(255,235,190,0.55), inset 0 -2px 3px rgba(40,22,5,0.5), var(--ground);
-    font: 600 17px/22px "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: 0.13em; text-transform: uppercase;
-    text-shadow: 0 1px 0 rgba(255,232,185,0.35); white-space: nowrap;
-  }
-  .nameplate::before, .nameplate::after {
-    content: ""; position: absolute; top: 8px; width: 9px; height: 9px; border-radius: 50%;
-    background: linear-gradient(35deg, transparent 44%, #1a1108 44% 56%, transparent 56%), radial-gradient(circle at 35% 30%, #e9cf96, #7b5f30 75%);
-    box-shadow: 0 1px 1px rgba(0,0,0,0.7);
-  }
-  .nameplate::before { left: 10px; } .nameplate::after { right: 10px; }
-  .subbrand {
-    justify-self: start; font: 14.5px/22px "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: 0.07em;
-    color: #ecd29b; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,0.8); white-space: nowrap;
   }
   .audio-btn {
     justify-self: end;
@@ -123,15 +48,9 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; cursor: pointer; text-transform: uppercase;
   }
   .audio-btn.on { background: #3b2809; box-shadow: 0 0 10px rgba(255,181,58,0.45); }
-
   /* OLED Chamber */
   .oled-bezel {
     height: 196px; padding: 8px; flex-shrink: 0;   /* the brass frame is in faceplate.png (components.json, display) */
-  }
-  .oled-screen {
-    width: 100%; height: 100%; background: var(--oled-bg); border-radius: 4px;
-    position: relative; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.7);
-    display: flex; flex-direction: column;
   }
   #waveCanvas { width: 100%; height: 140px; display: block; }
   .oled-hud {
@@ -150,25 +69,18 @@
     background: var(--amber); margin-left: 4px;
   }
   .hud-burst.on { display: inline-block; }
-
   /* Side-by-Side Modulation Strip: Lorenz + Capacitor Bank */
   .mod-strip-grid {
     display: grid; grid-template-columns: 660px 410px; justify-content: space-between; height: 140px; flex-shrink: 0;
   }
-
   /* Left: Lorenz Chaotic Modulation Strip */
   .lorenz-strip {
     display: grid; grid-template-columns: 188px 1fr; gap: 18px;
     padding: 12px 20px 12px 16px; align-items: center;
   }
-  .lorenz-scope-wrap {
-    position: relative; width: 188px; height: 110px; border-radius: 6px;
-    background: #11120e; border: 2px solid #0c0a07; box-shadow: 0 0 0 1px #57462c, 0 2px 0 rgba(255,225,175,0.14); overflow: hidden;
-  }
   #lorenzCanvas { width: 184px; height: 106px; display: block; }
   .lorenz-meta { display: flex; flex-direction: column; gap: 7px; }
   .lorenz-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  .lorenz-title { font: 600 12px/14px var(--label); letter-spacing: 0.1em; text-transform: uppercase; color: #e3c48c; white-space: nowrap; }
   .rho-pill {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 8.5px; color: var(--amber);
@@ -179,18 +91,6 @@
   .lorenz-speed-box { display: flex; align-items: center; gap: 6px; flex: 1; max-width: 190px; }
   .lorenz-speed-box input[type="range"] { flex: 1; accent-color: var(--cyan); cursor: pointer; height: 14px; }
   .lorenz-meters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .q-meter {
-    background: #14120d; border-radius: 4px; padding: 3px 8px 6px; box-shadow: var(--slot);
-    font-family: var(--mono); font-size: 9.5px; font-variant-numeric: tabular-nums;
-  }
-  .q-meter-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
-  .q-bar-bg { height: 3px; margin-top: 6px; background: #050403; border-radius: 2px; position: relative; box-shadow: 0 1px 0 rgba(255,225,175,0.12); }
-  .q-bar-fill {   /* a small brass slider */
-    position: absolute; top: -4px; width: 16px; height: 11px; margin-left: -6px; border-radius: 3px;
-    background: linear-gradient(90deg, transparent 30%, rgba(30,18,5,0.7) 30% 36%, transparent 36% 62%, rgba(30,18,5,0.7) 62% 68%, transparent 68%), linear-gradient(180deg, #d8b671, #8a6a35 60%, #5f4620) !important;
-    box-shadow: 1px 2px 3px rgba(0,0,0,0.8);
-  }
-
   /* Right: Capacitor Bank (C1-C4) */
   .cap-bank-strip {
     display: flex; flex-direction: column; gap: 3px;
@@ -200,80 +100,15 @@
   .cap-mix-box { display: flex; align-items: center; gap: 5px; flex: 1; max-width: 145px; }
   .cap-mix-box input[type="range"] { flex: 1; accent-color: var(--amber); cursor: pointer; height: 12px; min-width: 48px; }
   .cap-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 1; align-items: stretch; }
-  .cap-col {
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-variant-numeric: tabular-nums;
-  }
-  /* Warm light behind each cell, seen round it and through its glass. */
-  .cap-col { position: relative; isolation: isolate; }
-  .cap-col::before {
-    content: ""; position: absolute; z-index: -1; left: -6px; right: -6px; top: -10px; height: 88px; pointer-events: none;
-    background: radial-gradient(ellipse closest-side, rgba(255,140,50,0.34), rgba(255,120,30,0.12) 60%, transparent); opacity: var(--heat, 0.4);
-  }
-  .cap-tube {   /* an alcove with a valve in it */
-    width: 66px; height: 62px; padding: 2px 0 0; display: flex; justify-content: center; position: relative; border-radius: 5px;
-    background: radial-gradient(ellipse at 50% 60%, #3a1d0c, #120b06 75%);
-    box-shadow: inset 2px 3px 7px #000, inset 0 0 0 1px #000, 0 0 0 1px rgba(150,84,36,0.5); overflow: hidden;
-  }
-  .cap-tube::after {
-    content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: var(--heat, 0.4);
-    background: radial-gradient(ellipse 60% 55% at 50% 58%, rgba(255,150,60,0.6), transparent);
-  }
-  .cap-tube.burst { box-shadow: inset 0 0 0 1px #000, 0 0 0 1px var(--ccol, #ffb53a), 0 0 16px var(--ccol, #ffb53a); }
-  .cap-readout {
-    display: flex; align-items: center; justify-content: space-between; width: 100%;
-    font-size: 9px; color: var(--cream); line-height: 12px;
-  }
-  .cap-state {
-    font-size: 7px; padding: 0 3px; border-radius: 2px;
-    background: none; color: var(--cream-dim); border: 1px solid #5a482e;
-  }
-  .cap-state.fsu { color: #040608; background: var(--ccol, #ffb53a); border-color: #fff; font-weight: bold; }
-  .cap-state.dec { color: var(--cyan); border-color: var(--cyan); }
-  .cap-trig-btn, .mod-reset-btn, .pill-btn {
-    position: relative; border: var(--edge); border-radius: 5px; background: var(--dark); color: #ecd29b; box-shadow: var(--raised);
-    font-family: var(--label); font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; text-shadow: 0 1px 1px #000;
-    cursor: pointer; white-space: nowrap;
-  }
-  .cap-trig-btn:active, .mod-reset-btn:active, .pill-btn:active { background: var(--lit); color: #2a1605; text-shadow: none; box-shadow: var(--glow); }
-  .cap-trig-btn { width: 100%; height: 18px; padding: 0; font-size: 10px; border-radius: 4px; }
-
   /* Single-Pane Unified Deck */
   .deck {
     flex: 1; min-height: 0; display: grid; grid-template-columns: 500px 568px; justify-content: space-between;
   }
-  .pane {
-    padding: 12px 16px 13px; min-width: 0;
-    display: flex; flex-direction: column; gap: 5px;
-  }
-  .section-label {
-    font: 500 11.5px/14px var(--label); letter-spacing: 0.09em; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,0.8);
-    color: #e0c48f; display: flex; justify-content: space-between; align-items: center; white-space: nowrap;
-  }
-  .hairline { height: 1px; background: rgba(190, 145, 85, 0.45); box-shadow: 0 1px 0 rgba(0,0,0,0.5); margin: 2px 0; }
-
   /* Left: Pre-Looper Faders F1-F6 */
   .faders-grid {
     display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px;
     height: 262px; align-items: stretch;
   }
-  .fader-ctrl { position: relative; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; }
-  .fader-track {
-    position: relative; width: 22px; flex: 1; margin: 16px 0 5px 0; border-radius: 5px;
-    background: linear-gradient(90deg, #1a1712, #26211a 50%, #1a1712); box-shadow: var(--slot), 0 0 0 1px #5a482e;
-  }
-  .fader-track::before {   /* the scale, both sides: long marks at the quarters */
-    content: ""; position: absolute; left: -13px; right: -13px; top: 8%; bottom: 8%; margin: -0.5px 0; pointer-events: none;
-    --marks: repeating-linear-gradient(180deg, #a5803f 0 1px, transparent 1px calc((100% - 1px) / 4));
-    --small: repeating-linear-gradient(180deg, rgba(165,128,63,0.75) 0 1px, transparent 1px calc((100% - 1px) / 20));
-    background: var(--marks) left / 11px 100% no-repeat, var(--marks) right / 11px 100% no-repeat,
-      var(--small) 4px 0 / 7px 100% no-repeat, var(--small) calc(100% - 4px) 0 / 7px 100% no-repeat;
-  }
-  .fader-slot { position: absolute; left: 50%; top: 9px; bottom: 9px; width: 5px; border-radius: 3px; transform: translateX(-50%); background: #030201; box-shadow: 1px 0 0 rgba(255,225,175,0.1); }
-  .fader-cap { position: absolute; left: 50%; width: 28px; height: 21px; transform: translate(-50%, 50%); border-radius: 2px; box-shadow: var(--ground); }
-  .fader-cap.mod-ghost { opacity: 0.35; pointer-events: none; box-shadow: 0 0 0 1px var(--cyan); }
-
   /* Pre-Looper Mode Selector Strip (REV | DLY) */
   .mode-switch-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -281,47 +116,9 @@
     border-radius: 5px; padding: 7px 12px;
     margin-top: 8px;
   }
-  .mode-pill-group { display: flex; border-radius: 999px; border: var(--edge); padding: 2px; gap: 2px; }
-  .mode-pill-btn {
-    border: none; background: none; color: #e0c48f; cursor: pointer; border-radius: 999px;
-    font: 500 12px/20px var(--label); letter-spacing: 0.08em; padding: 0 15px;
-  }
-  .mode-pill-btn.active { background: var(--lit); color: #2a1605; font-weight: 600; box-shadow: var(--glow); }
-  .mode-status-readout {
-    font-family: var(--mono); font-size: 12px; line-height: 20px; color: #a5e6f2; font-variant-numeric: tabular-nums;
-    padding: 0 12px; border-radius: 4px; background: #19120c; white-space: nowrap; text-shadow: 0 0 6px rgba(111,207,230,0.5);
-    box-shadow: inset 0 0 8px #000, 0 0 0 1px #8a4a22, 0 0 8px rgba(255,120,40,0.3);
-  }
-  .bpm-box { display: flex; align-items: center; gap: 7px; font: 500 10.5px var(--label); letter-spacing: 0.06em; color: #e0c48f; }
-  .bpm-input {
-    width: 50px; background: #20130a; color: #ffbe4d; opacity: 1; border: none; border-radius: 3px; padding: 3px 2px;
-    font-family: var(--mono); font-size: 12px; text-align: center; font-variant-numeric: tabular-nums; -webkit-text-fill-color: #ffbe4d;
-    box-shadow: inset 0 0 7px #000, 0 0 0 1px #8a4a22, 0 0 8px rgba(255,120,40,0.35); appearance: textfield; -webkit-appearance: none;
-  }
-
-  .cc-badge {
-    position: absolute; top: -2px; right: 2px; z-index: 2; pointer-events: none;
-    font: 8px/11px var(--mono); color: #d9c193; background: #221c14; border: 1px solid #54442b; border-radius: 3px; padding: 0 4px;
-  }
-  .ctrl-label {
-    font: 500 11px/13px var(--label); letter-spacing: 0.05em; text-transform: uppercase; color: #f0dcb0; height: 13px;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.9); font-variant-numeric: tabular-nums; white-space: nowrap;
-  }
-  .ctrl-label.val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--brass-hi); }
-
   /* Right: 4-Head Encoders + Pan Attenuverters */
   .knob-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .ctrl { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: ns-resize; }
-  .ctrl-main { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 62px; }
   .ctrl .att-wrap, .pan-att-cell .att-wrap { margin-top: 0; width: 42px; flex-shrink: 0; }
-  .ctrl .att-wrap { margin-bottom: 14px; padding-top: 9px; }
-  .ctrl .cc-badge { top: -3px; right: 0; }
-  .knob-wrap { width: 52px; height: 52px; position: relative; display: flex; align-items: center; justify-content: center; }
-  .knob-arc { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
-  .knob-crown { width: 43px; height: 43px; border-radius: 50%; box-shadow: var(--ground); position: relative; }
-  .loop-dot { position: absolute; bottom: -2px; left: -2px; border-radius: 50%; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.8); }
-  .loop-dot.on { box-shadow: 0 0 7px var(--amber); }
-
   /* Pan Attenuverter Row */
   .pan-att-row {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
@@ -331,52 +128,13 @@
   .pan-att-cell { display: flex; align-items: center; justify-content: center; gap: 8px; }
   .pan-att-cell .pan-att-lbl { width: 62px; text-align: center; white-space: nowrap; }
   .pan-att-lbl { font: 500 10px var(--label); letter-spacing: 0.05em; color: var(--cream-dim); }
-
   .btn-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .pill-ctrl { position: relative; display: flex; flex-direction: column; align-items: center; }
-  .pill-btn { width: 100%; height: 25px; padding: 0 8px; border-radius: 7px; font-size: 12px; display: flex; align-items: center; justify-content: center; }
-  .pill-btn.active { background: var(--lit); border-color: #ffd795; color: #2a1605; font-weight: 600; text-shadow: none; box-shadow: var(--glow); }
   [data-param="rec_toggle"] .pill-btn.active { background: radial-gradient(ellipse 70% 120% at 50% 45%, #ffb08a, #f0623c 60%, #b93a1c); border-color: #ffb08a; box-shadow: 0 0 0 1px #4a1208, 0 0 14px rgba(255,80,40,0.7); }
-
   .sub-strip { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 4px; }
-  .xfader-ctrl { position: relative; flex: 1; height: 30px; cursor: ew-resize; display: flex; align-items: center; }
-  .xfader-track { position: relative; width: 100%; height: 9px; margin: 0 10px; background: #050403; border-radius: 5px; box-shadow: var(--slot), 0 0 0 1px #4d3d27; }
-  .xfader-cap { position: absolute; top: 50%; width: 22px; height: 26px; transform: translate(-50%, -50%); border-radius: 4px; box-shadow: var(--ground); }
-
-  /* Small Modulation Attenuverters (-100%..+100%, noon = 0) */
-  .att-wrap {
-    display: flex; flex-direction: column; align-items: center; gap: 1px;
-    margin-top: 2px; cursor: ns-resize; position: relative;
-  }
-  .att-dial { width: 24px; height: 24px; border-radius: 50%; box-shadow: var(--ground-small); }
-  .att-dial.active { box-shadow: 0 0 0 1px var(--cyan), 0 0 6px rgba(92, 225, 255, 0.45), var(--ground-small); }
-
-  .att-val {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 8px; color: var(--cream-dim); line-height: 10px; height: 10px;
-    font-variant-numeric: tabular-nums; white-space: nowrap;
-  }
-  .att-val.nz { color: var(--cyan); }
-  .att-top-row { display: flex; align-items: center; gap: 3px; }
-  .src-badge {
-    border: 1px solid rgba(255,255,255,0.18); border-radius: 3px;
-    background: #191510; color: var(--cream-dim);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 6.8px; padding: 0 3px; line-height: 11px; height: 12px;
-    letter-spacing: 0.02em; pointer-events: none;
-  }
-  .src-badge.q1 { border-color: rgba(255,181,58,0.55); color: #ffb53a; }
-  .src-badge.q2 { border-color: rgba(92,225,255,0.55); color: #5ce1ff; }
-  .src-badge.q3 { border-color: rgba(255,90,60,0.55); color: #ff5a3c; }
-  .src-badge.q4 { border-color: rgba(216,180,254,0.55); color: #d8b4fe; }
-
-  .mod-reset-btn { height: 20px; padding: 0 9px; font-size: 10px; }
   #btnClear { background: linear-gradient(180deg, #a98b55, #7d6235); color: #1b1208; border-color: #c9a868; text-shadow: none; font-weight: 600; }
   .head-reset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
   .reset-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
   .reset-pair .mod-reset-btn { width: 100%; padding: 0; }
-  .mod-reset-btn.fired { background: var(--lit) !important; color: #2a1605; text-shadow: none; box-shadow: var(--glow); }
-
   /* In the plugin: the host brings the audio and MIDI, so the mock-up's own bar and switch go. */
   .in-plugin .utility-bar, .in-plugin .midi-notice { display: none; }
   .in-plugin .audio-btn { display: none; }
@@ -386,27 +144,8 @@
     justify-self: end; display: flex; align-items: center; gap: 8px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums;
   }
-  .input-level { position: relative; display: flex; align-items: center; gap: 7px; cursor: ns-resize; font: 500 11.5px var(--label); letter-spacing: 0.08em; color: #ecd29b; text-shadow: 0 1px 2px #000; }
-  .input-dial { width: 27px; height: 27px; border-radius: 50%; box-shadow: var(--ground-small); }
-  .input-db { width: 50px; text-align: right; font: 10px var(--mono); letter-spacing: 0; color: #ecd29b; }
-  .meter { position: relative; width: 130px; display: flex; flex-direction: column; gap: 3px; padding: 5px 6px; border-radius: 4px; background: #0c0a07; box-shadow: var(--slot), 0 0 0 1px #4d3d27; }
-  .meter div { height: 5px; background: rgba(255,200,120,0.13); overflow: hidden; }
-  .meter i { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: #ffb557; }
-  .meter i.hot { background: #ff7a3c; }
-  .meter::after { content: ""; position: absolute; inset: 4px 6px; background: repeating-linear-gradient(90deg, transparent 0 8px, #0c0a07 8px 10px); }
-  .clip-light { font: 500 10px/16px var(--label); letter-spacing: 0.06em; padding: 0 7px; border-radius: 4px; background: var(--dark); color: #a8946c; border: var(--edge); box-shadow: var(--raised); }
-  .clip-light.on { background: #ff3b30; color: #fff; border-color: #ff8a80; box-shadow: 0 0 8px #ff3b30; }
   .lorenz-speed-box, .cap-mix-box { position: relative; }
-  /* Sliders: an amber-filled slot and the brass cap. The picture's tile is bigger than the cap in it. */
-  input[type="range"] { -webkit-appearance: none; appearance: none; background: none; height: 20px !important; margin: 0; }
-  input[type="range"]::-webkit-slider-runnable-track {
-    height: 7px; border-radius: 4px; box-shadow: var(--slot), 0 0 0 1px #4d3d27;
-    background: linear-gradient(90deg, #ffbe70, #f79a3c) 0 0 / calc(var(--fill, 0.5) * 100%) 100% no-repeat #070504;
-  }
-  input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8.5px; border: none; background: url("./assets/slider_cap_brass_strip.png") center / 100% 100%;
-    filter: drop-shadow(1px 2px 2px rgba(0,0,0,0.8));
-  }
+  .deck .pane:last-child { justify-content: space-between; }
 </style>
 </head>
 <body>
@@ -430,14 +169,14 @@
     <div class="cheek left"></div>
     <div class="faceplate">
       <div class="header">
-        <div class="subbrand">Rumination Lab &middot; Single-Pane Instrument</div>
+        <div class="subbrand">Rumination Lab</div>
         <div class="nameplate">Four Head Looper</div>
         <button class="audio-btn" id="audioToggle">Audio: Off</button>
         <div class="input-strip">
           <div class="input-level" id="inputLevel" data-param="input_level" title="Input level. Drag up or down, double-click to reset">
             <span>INPUT</span><div class="input-dial"></div><span class="input-db"></span>
           </div>
-          <div class="meter" id="inputMeter" title="Input signal, left and right, -60 to 0 dB"><div><i></i></div><div><i></i></div></div>
+          <div class="meter" id="inputMeter" title="Input signal, left and right, -60 to 0 dB"></div>
           <span class="clip-light" id="clipLight" title="The input reached 0 dB">CLIP</span>
         </div>
       </div>
@@ -517,6 +256,9 @@
             </div>
           </div>
 
+          <div class="section-label" style="margin-top:14px;"><span id="typeLabelTitle">Reverb Type</span></div>
+          <div data-param="rev_type" style="position:relative;" id="typeDetentRow"></div>
+
           <div class="sub-strip">
             <span style="font-size:9px;color:var(--cream-dim);">IN</span>
             <div class="xfader-ctrl" id="xfWrap" data-param="mix"></div>
@@ -547,11 +289,6 @@
           </div>
           <div class="btn-row" id="loopBtnRowTop"></div>
           <div class="btn-row" id="loopBtnRowBot"></div>
-          <div class="section-label" style="margin-top:auto;">
-            <span id="typeLabelTitle">Detented Type Selector (Reverb Algorithm)</span>
-            <span>CC 106</span>
-          </div>
-          <div class="btn-row" style="grid-template-columns: 1fr 1fr;position:relative;" data-param="rev_type" id="typeDetentRow"></div>
         </div>
       </div>
     </div>
@@ -916,75 +653,23 @@ document.addEventListener("DOMContentLoaded", () => {
     return f >= 0 ? `mod_f${f + 1}` : `mod_${id}`;
   }
 
-  // The pictures (assets/strips.js). `part` is where the object is in its square tile: left, top,
-  // width, height, each 0 to 1.
-  const { knob, knob_small: small, led, fader_cap: fader, slider_cap: slider, valve } = window.RUMINATION_STRIPS;
-  const STRIPS = { knob, small, led, fader, slider, valve };
-
-  // Puts a strip in `el`: an <img> in a box that shows one frame. `height` is in pixels; the
-  // width is too, or all of `el` when left out. Returns show(0 to 1), which picks the frame.
-  function putStrip(el, kind, height, width) {
-    const { file, frames, part: [x, y, w, h], round } = STRIPS[kind];
-    const tileH = height / h;
-    const box = document.createElement("div"), img = document.createElement("img");
-    box.className = round ? "strip round" : "strip";
-    box.style.height = height + "px";
-    box.style.width = width ? width + "px" : "100%";
-    box.style.setProperty("--tile", tileH + "px");
-    img.src = "./assets/" + file; img.alt = ""; img.draggable = false;
-    img.style.width = (100 / w) + "%"; img.style.height = (tileH * frames) + "px";
-    img.style.marginLeft = (-100 * x / w) + "%"; img.style.marginTop = (-y * height / h) + "px";
-    box.appendChild(img);
-    el.replaceChildren(box);
-    let shown = 0;
-    return n => {
-      const frame = Math.round(Math.max(0, Math.min(1, n)) * (frames - 1));
-      if (frame === shown) return;
-      shown = frame;
-      img.style.transform = `translateY(${-frame * tileH}px)`;
-    };
-  }
-
-  // How full a slider's slot is.
-  function showFill(input) {
-    const paint = () => input.style.setProperty("--fill", (input.value - input.min) / (input.max - input.min));
-    input.addEventListener("input", paint);
-    paint();
-  }
+  // An attenuverter as a control: -100% to +100% is 0 to 1, and it settles on 0 near the middle.
+  const modState = id => ({
+    getNormalisedValue: () => (modAtt.get(id) + 1) / 2,
+    setNormalisedValue: v => setModAtt(id, v * 2 - 1),
+    valueChangedEvent: { addListener: fn => modListeners.get(id).add(fn) }
+  });
 
   function createAttenuverter(targetId, labelText) {
-    const srcIdx = HARDWIRED_SOURCE[targetId] ?? 0;
-    const wrap = document.createElement("div");
-    wrap.className = "att-wrap";
-    wrap.dataset.param = modParam(targetId);
-    wrap.title = `${labelText} Mod Attenuverter (-100%..+100%, hardwired Q${srcIdx + 1}, dbl-click zero)`;
-    wrap.innerHTML = `<div class="att-top-row"><div class="att-dial zero"></div><span class="src-badge q${srcIdx + 1}">Q${srcIdx + 1}</span></div><div class="att-val">0%</div>`;
-    const dial = wrap.querySelector(".att-dial");
-    const turn = putStrip(dial, "small", 24, 24);
-    const valEl = wrap.querySelector(".att-val");
-    const paint = v => {
-      turn((v + 1) / 2);
-      const isZero = v === 0;
-      dial.classList.toggle("zero", isZero);
-      dial.classList.toggle("active", !isZero);
-      valEl.textContent = formatModPct(v);
-      valEl.classList.toggle("nz", !isZero);
-    };
-    paint(modAtt.get(targetId));
-    modListeners.get(targetId).add(paint);
-    wrap.addEventListener("pointerdown", e => {
-      e.preventDefault(); e.stopPropagation();
-      const sy = e.clientY, startV = modAtt.get(targetId);
-      const mv = ev => setModAtt(targetId, startV + (sy - ev.clientY) / (ev.shiftKey ? 500 : 110));
-      const up = () => {
-        window.removeEventListener("pointermove", mv);
-        window.removeEventListener("pointerup", up);
-      };
-      window.addEventListener("pointermove", mv);
-      window.addEventListener("pointerup", up);
+    const source = HARDWIRED_SOURCE[targetId] ?? 0;
+    const { el } = Lab.amount(modState(targetId), {
+      tag: `Q${source + 1}`, tagClass: `q${source + 1}`,
+      text: () => formatModPct(modAtt.get(targetId)),
+      reset: () => setModAtt(targetId, 0)
     });
-    wrap.addEventListener("dblclick", e => { e.stopPropagation(); setModAtt(targetId, 0); });
-    return wrap;
+    el.dataset.param = modParam(targetId);
+    el.title = `${labelText} Mod Attenuverter (-100%..+100%, hardwired Q${source + 1}, dbl-click zero)`;
+    return el;
   }
 
   // Lorenz Strange Attractor (dynamic rho perturbed by active capacitor bursts)
@@ -992,8 +677,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const Q_NAMES = ["Q1:X", "Q2:Y", "Q3:Z", "Q4:XY"];
   let lorenzSpeed = 0.85;
   const qVals = [0, 0, 0, 0];
-  const lorenzTrail = [];
-  const MAX_TRAIL = 900;
 
   function stepLorenz(dt) {
     const sigma = 10.0;
@@ -1431,9 +1114,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const bpmInput = document.getElementById("bpmInput");
 
   const labelTimers = new Map();
-  const faderModCaps = new Map();
+  const faderGhosts = new Map();
   const faderLabelEls = new Map();
-  const knobModArcs = new Map();
+  const knobGhosts = new Map();
 
   function flashLabel(el, id, text) {
     el.textContent = text; el.classList.add("val");
@@ -1461,12 +1144,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   const PRE_MODES = {
-    rev:  { specs: REV_SPECS,  btn: btnModeRev,  pane: "Pre-Looper Reverb Tank (F1-F6)",     btns: "Tank State Controls (B1-B3)",  hint: "Latched Freeze",    type: "Detented Type Selector (Reverb Algorithm)" },
-    dly:  { specs: DLY_SPECS,  btn: btnModeDly,  pane: "Pre-Looper Ping-Pong Delay (F1-F6)", btns: "Delay State Controls (B1-B3)", hint: "Hold / Clock Sync", type: "Detented Division Selector (Delay Subdivision)" },
-    slip: { specs: SLIP_SPECS, btn: btnModeSlip, pane: "Pre-Looper Slip Harmoniser (F1-F6)", btns: "Slip State Controls (B1-B3)",  hint: "Hold / Direction",  type: "Detented Interval Selector (Harmony Voice)" }
+    rev:  { specs: REV_SPECS,  btn: btnModeRev,  pane: "Pre-Looper Reverb Tank (F1-F6)",     btns: "Tank State Controls (B1-B3)",  hint: "Latched Freeze",    type: "Reverb Type" },
+    dly:  { specs: DLY_SPECS,  btn: btnModeDly,  pane: "Pre-Looper Ping-Pong Delay (F1-F6)", btns: "Delay State Controls (B1-B3)", hint: "Hold / Clock Sync", type: "Delay Division, when synced" },
+    slip: { specs: SLIP_SPECS, btn: btnModeSlip, pane: "Pre-Looper Slip Harmoniser (F1-F6)", btns: "Slip State Controls (B1-B3)",  hint: "Hold / Direction",  type: "Slip Harmony" }
   };
   const PRE_MODE_ORDER = ["rev", "dly", "slip"];
 
+  let typeRow = null;
   function showPreMode() {
     const m = PRE_MODES[preMode];
     PRE_MODE_ORDER.forEach(k => PRE_MODES[k].btn.classList.toggle("active", k === preMode));
@@ -1474,6 +1158,7 @@ document.addEventListener("DOMContentLoaded", () => {
     preBtnTitle.textContent = m.btns;
     preBtnHint.textContent = m.hint;
     typeLabelTitle.textContent = m.type;
+    if (typeRow) typeRow.setLabels(m.specs.rev_type.labels);
     document.getElementById("bpmBox").style.opacity = preMode === "slip" ? "0.35" : "";
     updateModeReadout();
   }
@@ -1518,37 +1203,17 @@ document.addEventListener("DOMContentLoaded", () => {
   // Build Faders F1-F6
   ["f1","f2","f3","f4","f5","f6"].forEach(slot => {
     const p = PARAMS.find(x => x.slot === slot), s = paramMap.get(p.id);
-    const el = document.createElement("div"); el.className = "fader-ctrl"; el.dataset.param = p.id;
-    el.innerHTML = `<span class="cc-badge">CC ${p.cc}</span><div class="fader-track"><div class="fader-slot"></div><div class="fader-cap mod-ghost"></div><div class="fader-cap"></div></div><div class="ctrl-label">${p.name}</div>`;
+    const { el, label, ghost } = Lab.fader(s, { label: p.name, badge: `CC ${p.cc}`, reset: () => resetParam(p.id) });
+    el.dataset.param = p.id;
     el.appendChild(createAttenuverter(p.id, p.name));
     fadersGrid.appendChild(el);
-    el.title = "Double-click to reset";
-    el.addEventListener("dblclick", () => resetParam(p.id));
-    const caps = el.querySelectorAll(".fader-cap"); const modCap = caps[0]; const cap = caps[1];
-    caps.forEach(c => putStrip(c, "fader", 21));
-    faderModCaps.set(p.id, modCap);
-    const lbl = el.querySelector(".ctrl-label");
-    faderLabelEls.set(p.id, lbl);
-    const paint = () => { const b = (8 + s.getNormalisedValue() * 84) + "%"; cap.style.bottom = b; modCap.style.bottom = b; };
-    paint();
+    faderGhosts.set(p.id, ghost);
+    faderLabelEls.set(p.id, label);
     s.valueChangedEvent.addListener(() => {
-      paint();
-      flashLabel(lbl, p.id, formatVal(p, s.getScaledValue()));
+      flashLabel(label, p.id, formatVal(p, s.getScaledValue()));
       updateModeReadout();
     });
-    el.addEventListener("pointerdown", e => {
-      e.preventDefault(); const sy = e.clientY, sn = s.getNormalisedValue();
-      const mv = ev => s.setNormalisedValue(sn + (sy - ev.clientY) / (ev.shiftKey ? 1200 : 180));
-      const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
-      window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
-    });
   });
-
-  // The marks round a knob, every 27 degrees from end to end.
-  const KNOB_TICKS = Array.from({ length: 11 }, (_, i) => {
-    const a = (-225 + 27 * i) * Math.PI / 180, at = r => `${(28 + r * Math.cos(a)).toFixed(2)} ${(28 + r * Math.sin(a)).toFixed(2)}`;
-    return `<path d="M ${at(25.5)} L ${at(28.6)}" stroke="#b08a4c" stroke-width="1"/>`;
-  }).join("");
 
   // Build Encoders E1-E8 & Pitch
   function makeKnob(slot, container, hIdx) {
@@ -1558,50 +1223,32 @@ document.addEventListener("DOMContentLoaded", () => {
     const isVol = slot.startsWith("sv");
     const pushSlot = ["p1","p2","p4","p5"][hIdx % 4];
     const pushParam = isPos ? PARAMS.find(x => x.slot === pushSlot) : null;
-    const col = HEAD_COLORS[hIdx % 4];
-    const el = document.createElement("div"); el.className = "ctrl"; el.dataset.param = p.id;
-    el.innerHTML = `<span class="cc-badge">CC ${p.cc}</span><div class="ctrl-main"><div class="knob-wrap"><svg class="knob-arc" viewBox="0 0 56 56">${KNOB_TICKS}<path d="M 11 45 A 24 24 0 1 1 45 45" fill="none" stroke="#8a6c3c" stroke-width="1.6"/><path class="arc-mod" d="M 11 45 A 24 24 0 1 1 45 45" pathLength="100" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.55" stroke-dasharray="100" stroke-dashoffset="100"/><path class="arc-val" d="M 11 45 A 24 24 0 1 1 45 45" pathLength="100" fill="none" stroke="${col}" stroke-width="3" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="knob-crown"></div>${pushParam ? `<div class="loop-dot ${loopEnabled[hIdx] ? "on" : ""}" title="CC ${pushParam.cc}: Loop H${hIdx+1}"></div>` : ""}</div><div class="ctrl-label">${p.name}</div></div>`;
+    const { el, label, lamp, ghost } = Lab.knob(s, { label: p.name, badge: `CC ${p.cc}`, colour: HEAD_COLORS[hIdx % 4], reset: () => resetParam(p.id), lamp: !!pushParam });
+    el.dataset.param = p.id;
     el.appendChild(createAttenuverter(p.id, p.name));
     container.appendChild(el);
-    el.title = "Double-click to reset";
-    el.addEventListener("dblclick", () => resetParam(p.id));
-    const turn = putStrip(el.querySelector(".knob-crown"), "knob", 43, 43), arc = el.querySelector(".arc-val"), modArc = el.querySelector(".arc-mod"), lbl = el.querySelector(".ctrl-label");
-    knobModArcs.set(p.id, modArc);
+    knobGhosts.set(p.id, ghost);
     if (pushParam) {
-      const dot = el.querySelector(".loop-dot");
-      dot.dataset.param = pushParam.id;
-      putStrip(dot, "led", 13, 13);
-      dot.addEventListener("dblclick", e => e.stopPropagation());
-      dot.addEventListener("pointerdown", e => {
-        e.stopPropagation(); ensureAudioEngine();
+      lamp.dataset.param = pushParam.id;
+      lamp.title = `CC ${pushParam.cc}: Loop H${hIdx + 1}`;
+      lamp.classList.toggle("on", loopEnabled[hIdx]);
+      lamp.addEventListener("pointerdown", () => {
+        ensureAudioEngine();
         const ls = paramMap.get(pushParam.id); ls.setNormalisedValue(ls.getNormalisedValue() > 0.5 ? 0 : 1);
       });
       paramMap.get(pushParam.id).valueChangedEvent.addListener(v => {
         loopEnabled[hIdx] = v > 0.5;
-        dot.classList.toggle("on", loopEnabled[hIdx]);
+        lamp.classList.toggle("on", loopEnabled[hIdx]);
         if (loopEnabled[hIdx]) triggerHead(hIdx);
       });
     }
-    const paint = () => {
-      const n = s.getNormalisedValue();
-      turn(n);
-      arc.style.strokeDashoffset = (100 * (1 - n)).toFixed(1);
-    };
-    paint();
     s.valueChangedEvent.addListener(() => {
-      paint();
       if (isPos || isPitch || isVol) {
-        flashLabel(lbl, p.id, formatVal(p, s.getScaledValue()));
+        flashLabel(label, p.id, formatVal(p, s.getScaledValue()));
       } else {
         const si = getSizeInfo(hIdx % 4);
-        flashLabel(lbl, p.id, (si.rev ? "REV " : "FWD ") + formatSamples(si.len));
+        flashLabel(label, p.id, (si.rev ? "REV " : "FWD ") + formatSamples(si.len));
       }
-    });
-    el.addEventListener("pointerdown", e => {
-      e.preventDefault(); const sy = e.clientY, sn = s.getNormalisedValue();
-      const mv = ev => s.setNormalisedValue(sn + (sy - ev.clientY) / (ev.shiftKey ? 2400 : 320));
-      const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
-      window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
     });
   }
   ["e1","e2","e3","e4"].forEach((s, i) => makeKnob(s, posKnobs, i));
@@ -1621,37 +1268,20 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Build Capacitor Bank (C1-C4)
-  const capTubeEls = [], capHeat = [], capPctEls = [], capStateEls = [];
-  for (let h = 0; h < 4; h++) {
-    const col = document.createElement("div");
-    col.className = "cap-col";
-    col.style.setProperty("--ccol", HEAD_COLORS[h]);
-    col.innerHTML = `
-      <div class="cap-tube">
-      </div>
-      <div class="cap-readout">
-        <span style="color:${HEAD_COLORS[h]};font-weight:bold;">C${h+1}</span>
-        <span class="cap-pct">0%</span>
-        <span class="cap-state">CHG</span>
-      </div>
-      <button type="button" class="cap-trig-btn" data-param="cap_trig_${h+1}" style="position:relative;" title="Manually trigger Head ${h+1} FSU burst"><span>TRIG</span></button>
-    `;
-    capBankGrid.appendChild(col);
-    capTubeEls.push(col.querySelector(".cap-tube"));
-    capPctEls.push(col.querySelector(".cap-pct"));
-    capStateEls.push(col.querySelector(".cap-state"));
-    capHeat.push(putStrip(col.querySelector(".cap-tube"), "valve", 58, 47));
-    col.querySelector(".cap-trig-btn").onclick = () => {
-      ensureAudioEngine();
-      fireFSUBurst(h);
-    };
-  }
+  const capacitors = HEAD_COLORS.map((colour, h) => {
+    const cell = Lab.capacitor({ name: `C${h + 1}`, colour });
+    cell.button.dataset.param = `cap_trig_${h + 1}`;
+    cell.button.title = `Manually trigger Head ${h + 1} FSU burst`;
+    cell.button.onclick = () => { ensureAudioEngine(); fireFSUBurst(h); };
+    capBankGrid.appendChild(cell.el);
+    return cell;
+  });
   document.getElementById("btnCapReset").onclick = resetAllCapacitors;
 
   const capMixInput = document.getElementById("capMix");
   const capMixVal = document.getElementById("capMixVal");
   if (capMixInput && capMixVal) {
-    showFill(capMixInput);
+    Lab.slider(capMixInput);
     capMixInput.addEventListener("input", () => {
       const v = parseFloat(capMixInput.value);
       capMix = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1.0;
@@ -1685,16 +1315,15 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Buttons builder
-  function makeBtn(slot, container, jcol) {
+  function makeBtn(slot, container) {
     const p = PARAMS.find(x => x.slot === slot), s = paramMap.get(p.id);
-    const wrap = document.createElement("div"); wrap.className = "pill-ctrl"; wrap.dataset.param = p.id;
-    wrap.innerHTML = `<span class="cc-badge" style="top:-8px;right:0;">CC ${p.cc}</span><button class="pill-btn" style="--jcol:${jcol}"><span>${p.type === "stepped" ? p.labels[s.getScaledValue()] : p.name}</span></button>`;
-    container.appendChild(wrap);
-    const btn = wrap.querySelector("button");
+    const { el, button: btn, text, lit } = Lab.pill({ label: p.name, badge: `CC ${p.cc}` });
+    el.dataset.param = p.id;
+    container.appendChild(el);
     const sync = () => {
       const v = s.getScaledValue();
-      if (!plugin || p.id !== "rec_toggle") btn.querySelector("span:last-child").textContent = p.type === "stepped" ? p.labels[v] : p.name;
-      btn.classList.toggle("active", p.type === "stepped" ? v > 0 : v > 0.5);
+      if (!plugin || p.id !== "rec_toggle") text(p.type === "stepped" ? p.labels[v] : p.name);
+      lit(p.type === "stepped" ? v > 0 : v > 0.5);
     };
     sync();
     s.valueChangedEvent.addListener(() => { sync(); updateModeReadout(); });
@@ -1713,25 +1342,14 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
-  ["b1","b2","b3"].forEach((s, i) => makeBtn(s, revBtnRow, HEAD_COLORS[i]));
-  ["bt1","bt2","bt3","bt4"].forEach((s, i) => makeBtn(s, loopBtnRowTop, i === 0 ? "#ff3b30" : HEAD_COLORS[i]));
-  ["bb1","bb2","bb3","bb4"].forEach((s, i) => makeBtn(s, loopBtnRowBot, HEAD_COLORS[i]));
+  ["b1","b2","b3"].forEach(s => makeBtn(s, revBtnRow));
+  ["bt1","bt2","bt3","bt4"].forEach(s => makeBtn(s, loopBtnRowTop));
+  ["bb1","bb2","bb3","bb4"].forEach(s => makeBtn(s, loopBtnRowBot));
 
-  // Detented Type prev/next buttons
+  // The type: a button for each, and the list changes with the mode (showPreMode).
   const typeState = paramMap.get("rev_type");
-  const prevBtn = document.createElement("button"); prevBtn.className = "pill-btn"; prevBtn.innerHTML = "<span>&lt; PREV TYPE</span>";
-  const nextBtn = document.createElement("button"); nextBtn.className = "pill-btn"; nextBtn.innerHTML = "<span>NEXT TYPE &gt;</span>";
-  prevBtn.onclick = () => {
-    const len = typeState.def.labels.length;
-    const n = (typeState.getScaledValue() + len - 1) % len;
-    typeState.setNormalisedValue(n / (len - 1));
-  };
-  nextBtn.onclick = () => {
-    const len = typeState.def.labels.length;
-    const n = (typeState.getScaledValue() + 1) % len;
-    typeState.setNormalisedValue(n / (len - 1));
-  };
-  typeDetentRow.appendChild(prevBtn); typeDetentRow.appendChild(nextBtn);
+  typeRow = Lab.choice(typeState, typeState.def.labels, { badge: "CC 106" });
+  typeDetentRow.appendChild(typeRow.el);
   typeState.valueChangedEvent.addListener(updateModeReadout);
   updateModeReadout();
 
@@ -1747,37 +1365,17 @@ document.addEventListener("DOMContentLoaded", () => {
   // Input level
   {
     const el = document.getElementById("inputLevel"), s = paramMap.get("input_level");
-    const turn = putStrip(el.querySelector(".input-dial"), "knob", 27, 27);
-    const paint = () => {
-      turn(s.getNormalisedValue());
-      el.querySelector(".input-db").textContent = formatVal(s.def, s.getScaledValue());
-    };
+    Lab.plainKnob(el.querySelector(".input-dial"), s, { grab: el, reset: () => resetParam("input_level") });
+    const paint = () => { el.querySelector(".input-db").textContent = formatVal(s.def, s.getScaledValue()); };
     paint();
     s.valueChangedEvent.addListener(paint);
-    el.addEventListener("dblclick", () => resetParam("input_level"));
-    el.addEventListener("pointerdown", e => {
-      e.preventDefault(); const sy = e.clientY, sn = s.getNormalisedValue();
-      const mv = ev => s.setNormalisedValue(sn + (sy - ev.clientY) / (ev.shiftKey ? 2400 : 320));
-      const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
-      window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
-    });
   }
 
   // Crossfader F9
-  const xfWrap = document.getElementById("xfWrap"), xfState = paramMap.get("mix"), xfReadout = document.getElementById("xfReadout");
-  xfWrap.innerHTML = `<div class="xfader-track"><div class="xfader-cap"></div></div><span class="cc-badge" style="top:-12px;right:0;">CC 107</span>`;
-  const xfCap = xfWrap.querySelector(".xfader-cap");
-  putStrip(xfCap, "slider", 26);
-  const renderXf = () => { const n = xfState.getNormalisedValue(); xfCap.style.left = (n * 100) + "%"; xfReadout.textContent = Math.round(n * 100) + "%"; };
+  const xfState = paramMap.get("mix"), xfReadout = document.getElementById("xfReadout");
+  Lab.crossfader(document.getElementById("xfWrap"), xfState, { badge: "CC 107", reset: () => resetParam("mix") });
+  const renderXf = () => { xfReadout.textContent = Math.round(xfState.getNormalisedValue() * 100) + "%"; };
   renderXf(); xfState.valueChangedEvent.addListener(renderXf);
-  xfWrap.addEventListener("dblclick", () => resetParam("mix"));
-  xfWrap.addEventListener("pointerdown", e => {
-    e.preventDefault(); const rect = xfWrap.getBoundingClientRect();
-    const setX = cx => xfState.setNormalisedValue((cx - rect.left) / rect.width);
-    setX(e.clientX);
-    const mv = ev => setX(ev.clientX), up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
-    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
-  });
 
   // OLED HUD
   for (let h = 0; h < 4; h++) {
@@ -1789,7 +1387,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Lorenz Controls & Render Loop
   const speedInput = document.getElementById("lorenzSpeed");
   const speedVal = document.getElementById("lorenzSpeedVal");
-  showFill(speedInput);
+  Lab.slider(speedInput);
   speedInput.addEventListener("input", () => {
     // The slider is a position; most of its travel is for the slow end. The same curve as Parameters.h.
     lorenzSpeed = 0.001 + 3.999 * Math.pow(Number(speedInput.value), 4);
@@ -1798,19 +1396,12 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btnResetAllMod").onclick = () => {
     MOD_TARGETS.forEach(id => setModAtt(id, 0));
   };
-  const lorenzMeters = document.getElementById("lorenzMeters");
-  const qFillEls = [], qNumEls = [];
-  for (let q = 0; q < 4; q++) {
-    const m = document.createElement("div");
-    m.className = "q-meter";
-    m.innerHTML = `<div class="q-meter-head"><span style="color:${Q_COLORS[q]};font-weight:bold;">${Q_NAMES[q]}</span><span style="color:#d8e2dc;">0.00</span></div><div class="q-bar-bg"><div class="q-bar-fill" style="background:${Q_COLORS[q]};left:50%;"></div></div>`;
-    lorenzMeters.appendChild(m);
-    qFillEls.push(m.querySelector(".q-bar-fill"));
-    qNumEls.push(m.querySelector(".q-meter-head span:last-child"));
-  }
-
-  const lCanvas = document.getElementById("lorenzCanvas");
-  const lCtx = lCanvas.getContext("2d");
+  const readings = Q_NAMES.map((name, q) => {
+    const meter = Lab.reading(name, Q_COLORS[q]);
+    document.getElementById("lorenzMeters").appendChild(meter.el);
+    return meter;
+  });
+  const drawLorenz = Lab.lorenz(document.getElementById("lorenzCanvas"));
   function renderLorenz() {
     if (plugin) {
       for (let h = 0; h < 4; h++) if (fsuFlash[h] > 0) fsuFlash[h]--;
@@ -1821,84 +1412,21 @@ document.addEventListener("DOMContentLoaded", () => {
       stepLorenz(lorenzSpeed);
     }
 
-    const W = lCanvas.width, H = lCanvas.height;
-    const px = W * 0.5 + (lx / 28.0) * (W * 0.42);
-    const py = H * 0.5 - ((lz - 25.0) / 24.0) * (H * 0.42);
-    // A point for each pixel it moves, so a very slow attractor still leaves a trail.
-    const last = lorenzTrail[lorenzTrail.length - 1];
-    if (!last || Math.hypot(px - last[0], py - last[1]) >= 2) lorenzTrail.push([px, py]);
-    if (lorenzTrail.length > MAX_TRAIL) lorenzTrail.shift();
-
-    lCtx.fillStyle = "#11120e";
-    lCtx.fillRect(0, 0, W, H);
-
-    const crossAlpha = Math.min(0.65, 0.06 + burstSum * 0.25);
-    lCtx.strokeStyle = burstSum > 0.05 ? `rgba(255,181,58,${crossAlpha.toFixed(2)})` : "rgba(255,255,255,0.06)";
-    lCtx.beginPath(); lCtx.moveTo(W * 0.5, 0); lCtx.lineTo(W * 0.5, H); lCtx.moveTo(0, H * 0.5); lCtx.lineTo(W, H * 0.5); lCtx.stroke();
-
-    const warmMix = Math.min(1, burstSum * 0.65);
-    lCtx.strokeStyle = "rgba(220,140,60,0.75)"; lCtx.lineWidth = 2;
-    for (const [cx, cy, dx, dy] of [[14, 14, 1, 1], [W - 14, 14, -1, 1], [14, H - 14, 1, -1], [W - 14, H - 14, -1, -1]]) {
-      lCtx.beginPath(); lCtx.moveTo(cx + dx * 22, cy); lCtx.lineTo(cx, cy); lCtx.lineTo(cx, cy + dy * 18); lCtx.stroke();
-    }
-    // Amber on the left wing, cyan on the right, in fading stretches.
-    lCtx.lineWidth = 2 + warmMix * 1.2;
-    const piece = 12;
-    for (let i = 0; i + 1 < lorenzTrail.length; i += piece) {
-      const a = (i + piece) / lorenzTrail.length, right = lorenzTrail[i][0] > W * 0.5 && warmMix < 0.5;
-      lCtx.strokeStyle = right ? `rgba(111,207,230,${(0.1 + 0.8 * Math.min(1, a)).toFixed(2)})` : `rgba(255,172,69,${(0.1 + 0.8 * Math.min(1, a)).toFixed(2)})`;
-      lCtx.beginPath(); lCtx.moveTo(...lorenzTrail[i]);
-      for (let k = i + 1; k <= Math.min(i + piece, lorenzTrail.length - 1); k++) lCtx.lineTo(...lorenzTrail[k]);
-      lCtx.stroke();
-    }
-    lCtx.fillStyle = warmMix > 0.25 ? "#ff5a3c" : Q_COLORS[0];
-    lCtx.beginPath(); lCtx.arc(px, py, 5 + warmMix * 4, 0, Math.PI * 2); lCtx.fill();
-
+    drawLorenz(lx, lz, burstSum);
     rhoReadout.textContent = "ρ " + rhoEff.toFixed(1);
-
-    for (let q = 0; q < 4; q++) {
-      const v = qVals[q];
-      qNumEls[q].textContent = (v >= 0 ? "+" : "") + v.toFixed(2);
-      const pct = (v + 1) * 50;
-      qFillEls[q].style.left = `calc(${pct.toFixed(1)}% - 2px)`;
-    }
-
+    readings.forEach((meter, q) => meter.show(qVals[q]));
     for (let h = 0; h < 4; h++) {
-      const chgPct = Math.round(Math.min(1, capCharge[h]) * 100);
-      const brstPct = Math.min(1, burstLevel[h]) * 100;
-      // The valve warms as it charges and flares when it fires.
-      const heat = Math.max(0.6 * Math.min(1, capCharge[h]), Math.min(1, burstLevel[h]));
-      capHeat[h](heat);
-      capTubeEls[h].parentElement.style.setProperty("--heat", (0.3 + 0.7 * heat).toFixed(2));
-      capTubeEls[h].classList.toggle("burst", fsuFlash[h] > 0 || burstLevel[h] > 0.25);
-
-      const hudB = document.getElementById(`hudBurst${h}`);
-      if (hudB) hudB.classList.toggle("on", fsuFlash[h] > 0 || burstLevel[h] > 0.08);
-
-      if (fsuFlash[h] > 0) {
-        capPctEls[h].textContent = "100%";
-        capStateEls[h].textContent = "FSU";
-        capStateEls[h].className = "cap-state fsu";
-      } else if (burstLevel[h] > 0.01) {
-        capPctEls[h].textContent = Math.round(brstPct) + "%";
-        capStateEls[h].textContent = "DEC";
-        capStateEls[h].className = "cap-state dec";
-      } else {
-        capPctEls[h].textContent = chgPct + "%";
-        capStateEls[h].textContent = "CHG";
-        capStateEls[h].className = "cap-state";
-      }
+      capacitors[h].show(capCharge[h], burstLevel[h], fsuFlash[h] > 0);
+      document.getElementById(`hudBurst${h}`).classList.toggle("on", fsuFlash[h] > 0 || burstLevel[h] > 0.08);
     }
 
     ["rev_size","rev_decay","rev_predelay","rev_tone","rev_shim","rev_amt"].forEach(id => {
-      const el = faderModCaps.get(id);
-      if (el) el.style.bottom = (8 + getModulatedNorm(id) * 84) + "%";
+      faderGhosts.get(id)(getModulatedNorm(id));
     });
     for (let h = 1; h <= 4; h++) {
       for (const suffix of ["pos", "size", "pitch", "vol"]) {
         const id = `head${h}_${suffix}`;
-        const arc = knobModArcs.get(id);
-        if (arc) arc.style.strokeDashoffset = (100 * (1 - getModulatedNorm(id))).toFixed(1);
+        knobGhosts.get(id)(getModulatedNorm(id));
       }
       if (!audioOn) livePanVal[h - 1] = getHeadPan(h - 1);
     }
@@ -2044,15 +1572,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const stage = document.getElementById("stage");
-  function fitStage() {
-    const w = stage.offsetWidth || 1180;
-    const h = stage.offsetHeight || 960;
-    const room = plugin ? [0, 0] : [20, 54];   // the browser's utility bar
-    const s = Math.max(0.45, Math.min(2.0, Math.min((window.innerWidth - room[0]) / w, (window.innerHeight - room[1]) / h)));
-    stage.style.transform = `scale(${s.toFixed(3)})`;
-  }
-  window.addEventListener("resize", fitStage);
-  fitStage();
+  Lab.fit(stage, ...(plugin ? [0, 0] : [20, 54]));   // in a browser, room for the utility bar
 
   // In the plugin: every control above is linked to its parameter (Parameters.h), so the host,
   // MIDI and saved projects move the page, and the page moves them.
@@ -2079,11 +1599,7 @@ document.addEventListener("DOMContentLoaded", () => {
     modeState.valueChangedEvent.addListener(tagSlots);
     tagSlots();
 
-    MOD_TARGETS.forEach(id => plugin.link(modParam(id), {
-      getNormalisedValue: () => (modAtt.get(id) + 1) / 2,
-      setNormalisedValue: v => setModAtt(id, v * 2 - 1),
-      valueChangedEvent: { addListener: fn => modListeners.get(id).add(fn) }
-    }));
+    MOD_TARGETS.forEach(id => plugin.link(modParam(id), modState(id)));
 
     const slider = el => ({
       getNormalisedValue: () => (el.value - el.min) / (el.max - el.min),
@@ -2097,16 +1613,11 @@ document.addEventListener("DOMContentLoaded", () => {
     bpmInput.parentElement.title = "The host's tempo, for a synced delay";
 
     // The real loop and input, from the plugin (Capsule.h, live).
-    const bars = [...document.querySelectorAll("#inputMeter i")], clipLight = document.getElementById("clipLight");
-    const level = [0, 0];
+    const hitMeter = Lab.meter(document.getElementById("inputMeter"), 2, document.getElementById("clipLight"));
     const recLabel = document.querySelector('[data-param="rec_toggle"] .pill-btn span:last-child');
     recLabel.parentElement.title = "Record a loop, then set its length; after that, overdub on and off";
-    let clipUntil = 0;
     plugin.onLive((live, changed) => {
-      if (changed.includes("input")) live.input.forEach((peak, i) => {
-        level[i] = Math.max(level[i], peak);
-        if (peak >= 1) clipUntil = performance.now() + 1500;
-      });
+      if (changed.includes("input")) hitMeter(live.input);
       loopState = live.state[0];
       lorenzAt = live.lorenz;
       rhoEff = live.rho[0];
@@ -2127,20 +1638,6 @@ document.addEventListener("DOMContentLoaded", () => {
       live.heads.forEach((at, h) => { phases[h] = at; headPlaying[h] = live.playing[h] > 0.5; });
       if (changed.includes("wave")) wavePeaks.set(live.wave);
     });
-    let last = performance.now();
-    const drawMeter = now => {
-      const fall = Math.pow(10, -(now - last) / 1000 * 30 / 20);   // 30 dB a second
-      last = now;
-      bars.forEach((bar, i) => {
-        const db = level[i] > 0.001 ? 20 * Math.log10(level[i]) : -60;
-        bar.style.transform = `scaleX(${Math.max(0, Math.min(1, (db + 60) / 60)).toFixed(3)})`;
-        bar.classList.toggle("hot", db > -6);
-        level[i] *= fall;
-      });
-      clipLight.classList.toggle("on", now < clipUntil);
-      requestAnimationFrame(drawMeter);
-    };
-    requestAnimationFrame(drawMeter);
   }
 
   document.getElementById("btnDownload").onclick = () => {

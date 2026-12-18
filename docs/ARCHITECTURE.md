@@ -50,7 +50,8 @@ optional `notSaved` list (a record button, triggers) are neither saved nor loade
 `Capsule::process`: Input (-24 to +24 dB), then the meter's peaks, then the loop, then the
 effects, which hear the input and the loop, then In/Buf between the input and the loop with the
 effects added on top. What is recorded is the input plus REV or
-SLIP; DLY is left out, because it hears the loop again as it plays. `Effects.h` has REV (Time
+SLIP; DLY is left out, because it hears the loop again as it plays. The sound blocks are
+in `source/library/rumination-lab/sound/`; `Effects.h` joins REV (Time
 Looper's Dattorro, `source/library/timelooper/`, run at its own 62,500 ticks a second), DLY and
 SLIP; all three always run. `Looper.h` has the loop (mono, up to 300 s, allocated in
 `prepare`, kept when the rate doesn't change) and its four heads; its opening comment says how

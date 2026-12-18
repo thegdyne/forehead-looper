@@ -1,27 +1,35 @@
-# Renders the Four Head Looper's pictures with Blender, from components.json (what, and where it
-# goes on the page) and theme.json (colours, as the screen should show them).
+# Renders the Rumination Lab's pictures with Blender. The colours are in theme.json, as the
+# screen should show them. From the top of the repo:
 #
-#   blender --background --python-exit-code 1 --python build_library.py -- [--only <id>|faceplate] [--force] [--samples N]
+#   A pedal's panel, from its panel.json (sizes and boxes, in page pixels), into its ui/assets/:
+#     blender --background --python-exit-code 1 --python source/library/rumination-lab/blender/build_library.py -- --panel source/capsules/<name>/panel.json
 #
-# Anything whose settings haven't changed is kept. It writes the pictures, layout.json and
-# strips.js (the crops the page uses) to --out.
+#   The parts every pedal shares (parts.json), into page/parts/, with the crops the page uses:
+#     the same, with --parts (or --only <id> for one of them)
+#
+# What hasn't changed since this machine last rendered it is kept, unless --force.
 import argparse, hashlib, json, math, os, sys
 import bpy
 import numpy as np
 from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+PARTS = os.path.join(HERE, "..", "page", "parts")
 TILE_UNITS = 2.2   # what a tile shows, side to side
 
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
+    p.add_argument("--panel", default="")
+    p.add_argument("--parts", action="store_true")
     p.add_argument("--only", default="")
     p.add_argument("--force", action="store_true")
     p.add_argument("--samples", type=int, default=0)
-    p.add_argument("--out", default="source/capsules/four-head-looper/ui/assets")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if not (args.panel or args.parts or args.only):
+        p.error("say what to render: --panel <panel.json>, --parts or --only <id>")
+    return args
 
 
 # ---- scene ----
@@ -451,17 +459,20 @@ def render_strip(scene, comp, theme, out_dir, force):
     print("[built]", picture)
 
 
-def render_faceplate(scene, comps, theme, out_dir, force):
+def render_faceplate(scene, plan_file, theme, force):
+    plan, colours = json.load(open(plan_file)), theme["palette"]
+    folder = os.path.dirname(os.path.abspath(plan_file))
+    out_dir = os.path.join(folder, "ui", "assets")
+    os.makedirs(out_dir, exist_ok=True)
     picture = os.path.join(out_dir, "faceplate.png")
-    size, plan, colours = comps["canvas"], comps["faceplate"], theme["palette"]
-    same, done = up_to_date("faceplate", [size, plan], theme, picture, force)
+    same, done = up_to_date("faceplate_" + os.path.basename(folder), plan, theme, picture, force)
     if same:
         print("[kept]", picture)
         return
     scale = int(theme["render"]["faceplate_scale"])
-    scene.render.resolution_x, scene.render.resolution_y = size["width"] * scale, size["height"] * scale
+    scene.render.resolution_x, scene.render.resolution_y = plan["width"] * scale, plan["height"] * scale
     # One unit is 100 pixels of the page. Boxes in the plan are left, top, width, height.
-    w, h, cheek = size["width"] / 100, size["height"] / 100, plan["cheek"] / 100
+    w, h, cheek = plan["width"] / 100, plan["height"] / 100, plan["cheek"] / 100
     new_scene(scene, max(w, h), sun=2.75, sky=0.55, fill=False)
 
     def box(left, top, width, height, grow=0.0):
@@ -480,16 +491,17 @@ def render_faceplate(scene, comps, theme, out_dir, force):
         slab(side * (w / 2 - cheek / 2), 0, cheek - 0.02, h, 0, 0.66, walnut(colours["walnut_cheek"], upright=True), 0.03, 0.035)
     slab(0, 0, w, h, -0.1, 0.02, plain("#0a0705", 0.9))
 
-    # The display: a hole, with a raised brass frame round it.
-    x, y, dw, dh = box(*plan["display"])
-    cut(body, x, y, dw - 0.04, dh - 0.04, 0.14, 1.0, corner=0.06)
-    frame = slab(x, y, dw + 0.06, dh + 0.06, 0.40, 0.60, frame_brass, 0.11, 0.035)
-    cut(frame, x, y, dw - 0.12, dh - 0.12, 0.0, 1.0, corner=0.06)
-    slab(x, y, dw, dh, 0.10, 0.18, plain("#080806", 0.5))
+    # The display, if it has one: a hole, with a raised brass frame round it.
+    if plan.get("display"):
+        x, y, dw, dh = box(*plan["display"])
+        cut(body, x, y, dw - 0.04, dh - 0.04, 0.14, 1.0, corner=0.06)
+        frame = slab(x, y, dw + 0.06, dh + 0.06, 0.40, 0.60, frame_brass, 0.11, 0.035)
+        cut(frame, x, y, dw - 0.12, dh - 0.12, 0.0, 1.0, corner=0.06)
+        slab(x, y, dw, dh, 0.10, 0.18, plain("#080806", 0.5))
 
     # Painted plates, let into the wood, each with its screws.
     paint = painted_plate(colours["plate"], colours["plate_edge"])
-    for k, plate in enumerate(plan["plates"]):
+    for k, plate in enumerate(plan.get("plates", [])):
         x, y, pw, ph = box(*plate)
         cut(body, x, y, pw + 0.05, ph + 0.05, 0.30, 1.0, corner=0.08)
         slab(x, y, pw, ph, 0.20, 0.44, paint, 0.07, 0.022)
@@ -497,7 +509,7 @@ def render_faceplate(scene, comps, theme, out_dir, force):
             screw(x + sx * (pw / 2 - 0.085), y + sy * (ph / 2 - 0.085), 0.045, 0.43, 35 + 47 * i + 20 * k)
 
     # A well in the wood itself.
-    for well in plan["wells"]:
+    for well in plan.get("wells", []):
         x, y, pw, ph = box(*well)
         cut(body, x, y, pw, ph, 0.36, 1.0, corner=0.08)
         slab(x, y, pw + 0.02, ph + 0.02, 0.28, 0.38, walnut(colours["walnut_well"]), 0.08)
@@ -521,35 +533,31 @@ def solid_part(path, tile):
     return [round(float(v), 4) for v in (left, top, right - left, bottom - top)]
 
 
-def write_manifests(comps, theme, out_dir):
-    strips = {c["id"]: {"file": c["id"] + "_strip.png", "type": c["type"], "frames": c["frames"], "tile": c["tile"]}
-              for c in comps["components"]}
-    with open(os.path.join(out_dir, "layout.json"), "w") as f:
-        json.dump({"theme": theme["name"], "canvas": comps["canvas"], "faceplate": "faceplate.png", "strips": strips}, f, indent=2)
-    page = {s["type"]: {"file": s["file"], "frames": s["frames"], "part": solid_part(os.path.join(out_dir, s["file"]), s["tile"]),
-                        "round": s["type"] in ROUND}
-            for s in strips.values() if os.path.exists(os.path.join(out_dir, s["file"]))}
-    with open(os.path.join(out_dir, "strips.js"), "w") as f:
+def write_crops(parts):
+    # What lab.js needs to know about each picture.
+    page = {p["type"]: {"file": p["id"] + "_strip.png", "frames": p["frames"],
+                        "part": solid_part(os.path.join(PARTS, p["id"] + "_strip.png"), p["tile"]), "round": p["type"] in ROUND}
+            for p in parts}
+    with open(os.path.join(PARTS, "strips.js"), "w") as f:
         f.write("// Generated by build_library.py. Do not edit.\nwindow.RUMINATION_STRIPS = " + json.dumps(page) + ";\n")
 
 
 def main():
     args = parse_args()
     theme = json.load(open(os.path.join(HERE, "theme.json")))
-    comps = json.load(open(os.path.join(HERE, "components.json")))
+    parts = json.load(open(os.path.join(HERE, "parts.json")))
     if args.samples:
         theme["render"]["samples"] = args.samples
-    os.makedirs(args.out, exist_ok=True)
     os.makedirs(os.path.join(HERE, ".cache"), exist_ok=True)
     scene = bpy.context.scene
     configure(scene, theme["render"])
-    for comp in comps["components"]:
-        if args.only in ("", comp["id"]):
-            render_strip(scene, comp, theme, args.out, args.force)
-    if args.only in ("", "faceplate"):
-        render_faceplate(scene, comps, theme, args.out, args.force)
-    write_manifests(comps, theme, args.out)
-    print("Wrote", os.path.join(args.out, "layout.json"), "and strips.js")
+    if args.parts or args.only:
+        for part in parts:
+            if args.only in ("", part["id"]):
+                render_strip(scene, part, theme, PARTS, args.force)
+        write_crops(parts)
+    if args.panel:
+        render_faceplate(scene, args.panel, theme, args.force)
 
 
 if __name__ == "__main__":

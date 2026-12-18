@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Frame.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -23,7 +24,7 @@
 // comes just before the start, so a note on the first beat keeps its attack. For the window that
 // is the whole loop, "just before the start" is the input from just before REC was pressed: the
 // buffer keeps a margin of real audio on both sides of the loop.
-namespace capsule
+namespace rumination
 {
 class Looper
 {
@@ -45,10 +46,6 @@ public:
         bool loop = false;
         bool trigger = false;
         float pan = 0.0f;        // -1 left to 1 right
-    };
-    struct Frame
-    {
-        float left = 0.0f, right = 0.0f;
     };
     struct Settings
     {

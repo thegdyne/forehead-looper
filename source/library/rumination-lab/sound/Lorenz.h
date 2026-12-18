@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <array>
 
-namespace capsule
+namespace rumination
 {
 // The Lorenz attractor behind the four modulation sources, Q1 to Q4. Runs in audio time, so its
 // speed doesn't depend on the window, the screen or the block size.
