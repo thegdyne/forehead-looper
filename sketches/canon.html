@@ -128,6 +128,10 @@ Lab.sketch(c, (shown, peak) => {
   hitMeter(peak.out);
   if (shown.view) view = shown.view;
 }, { test: "voice" });
+
+// A mic with Dry on and speakers is a howl waiting to happen, so Dry goes off with the mic. Turn it
+// back on with headphones.
+document.querySelector('.sketch-bar [data-do="mic"]').addEventListener("click", () => c.dry.setNormalisedValue(0));
 </script>
 
 <!-- ===== SOUND ===== -->
@@ -174,7 +178,11 @@ class Canon {
     this.heard = 0; this.near = 0; this.open = false; this.phase = IDLE;
     this.from = 0; this.voiced = 0; this.lastVoice = 0; this.quiet = 0;
     this.unanswered = false;       // Shut Up was pressed: store this phrase, but say nothing
-    this.guarding = 0; this.closes = 0;
+    this.closes = 0;
+    // Guard: how much of a reply comes back through the mic, learned from each reply. `echo` is that
+    // share, starting at a quarter; `sent` is how loud the reply is now, and dies away like a room.
+    this.echo = 0.25; this.sentFor = 0; this.sent = 0; this.sentNow = 0; this.sentPeak = 0; this.backPeak = 0; this.cutIn = this.unsure = false;
+    this.recent = new Float32Array(32); this.recentAt = 0;   // the mic over the last moment, a block at a time
 
     // Replying
     this.voices = Array.from({ length: 3 }, () => ({ on: false, slot: 0, at: 0, length: 0, transform: 0, gain: 0, leaving: 0 }));
@@ -241,6 +249,7 @@ class Canon {
     const s = this.slots[slot];
     Object.assign(v, { on: true, slot, at: 0, length: s.to - s.from, transform: c.transform, gain: 0, leaving: 0 });
     this.replying = v; this.lastPlayed = slot;
+    this.sentPeak = this.backPeak = this.sentFor = 0; this.cutIn = this.unsure = this.open; this.recent.fill(0);
     this.mayInterrupt = !this.open;
     this.walkFrom = this.remembered.indexOf(slot); this.walkQuiet = 0;
   }
@@ -249,6 +258,19 @@ class Canon {
   hush() {
     if (this.replying) this.replying.leaving = 1 / (0.08 * this.rate);
     this.replying = null;
+  }
+
+  // Once a reply has died away: what came back of it, up to when he spoke over it, if he did.
+  learn() {
+    // The level from about 80 ms ago: later than that could be the start of his own voice.
+    const before = this.recent[this.recentAt];
+    this.recent[this.recentAt] = this.near;
+    this.recentAt = (this.recentAt + 1) % this.recent.length;
+    if (!this.cutIn && this.sentPeak > 0) this.backPeak = Math.max(this.backPeak, before);
+
+    if (this.replying || this.sentPeak < 0.01 || this.sent > 0.1 * this.sentPeak) return;
+    if (!this.unsure) { const came = this.backPeak / this.sentPeak; this.echo = Math.max(0.003, came, 0.5 * (this.echo + came)); }
+    this.sentPeak = 0;
   }
 
   buttons(c) {
@@ -285,6 +307,14 @@ class Canon {
     this.near += (size - this.near) * (size > this.near ? attack : quick);
     const was = this.open;
     this.open = this.heard > (was ? closes : opens);
+    if (this.open && !was && this.sentPeak > 0 && !this.cutIn) {
+      // Something got past. Half a second in, what comes back has been heard and passed over, so it is
+      // him. Sooner, it may be the reply: allow for more of it.
+      this.cutIn = true;
+      this.unsure = this.sentFor < 0.5 * this.rate;
+      if (this.unsure) this.echo = Math.min(2, this.echo * 1.4);
+    }
+    if (!this.cutIn && this.sentPeak > 0) this.sentFor++;
 
     if (this.open) {
       if (this.phase === IDLE) this.begin();
@@ -324,10 +354,12 @@ class Canon {
     const rate = this.rate, glide = 1 - Math.exp(-1 / (0.01 * rate)), attack = 1 - Math.exp(-1 / (0.005 * rate)), release = 1 - Math.exp(-1 / (0.08 * rate)), quick = 1 - Math.exp(-1 / (0.012 * rate));
     this.buttons(c);
     this.walk(c);
-    // Guard stays up a moment after a reply, for the end of it still in the room.
-    this.guarding = this.voices.some(v => v.on) ? 0.2 * rate : Math.max(0, this.guarding - n);
-    const threshold = c.sensitivity + (this.guarding > 0 ? c.guard : 0), opens = loudness(threshold), closes = loudness(threshold - 6);
-    this.closes = closes;
+    this.learn();
+    // To be heard over a reply he has to beat what comes back of it, by Guard.
+    const least = loudness(c.sensitivity), opens = Math.max(least, this.sent * this.echo * loudness(c.guard)), closes = opens / 2;
+    const threshold = 20 * Math.log10(opens);
+    this.closes = least / 2;
+    const fading = Math.exp(-1 / (0.3 * rate));
     const level = loudness(c.level), dry = c.dry >= 0.5 ? 1 : 0, duck = c.overlap === DUCK && this.open ? loudness(-9) : 1;
     const fadeIn = 1 / (0.01 * rate), fade = 0.01 * rate;
 
@@ -363,6 +395,10 @@ class Canon {
     const low = this.slip.run(this.toSlip);
     for (let i = 0; i < n; i++) {
       const reply = output.left[i] + 0.8 * 0.5 * (low.left[i] + low.right[i]) * output.right[i];
+      const size = Math.abs(reply);
+      this.sentNow += (size - this.sentNow) * (size > this.sentNow ? attack : release);
+      this.sent = Math.max(this.sentNow, this.sent * fading);
+      this.sentPeak = Math.max(this.sentPeak, this.sentNow);
       output.left[i] = output.right[i] = reply + this.dry * 0.5 * (input.left[i] + input.right[i]);
     }
 
