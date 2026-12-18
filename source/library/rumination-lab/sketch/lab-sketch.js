@@ -180,6 +180,33 @@ Lab.sketch = (() => {
     return buffer;
   }
 
+  // Another test sound: a made-up voice, in phrases with pauses between them, for anything that
+  // listens for speech. One pause in the middle of the first phrase is only 0.8 s.
+  function babble(context) {
+    const rate = context.sampleRate, buffer = context.createBuffer(1, Math.round(rate * 24), rate), out = buffer.getChannelData(0);
+    const vowels = [[730, 1090], [270, 2290], [570, 840], [300, 870], [530, 1840], [660, 1720]];
+    // Start, syllables, pitch.
+    for (const [from, syllables, hz] of [[0.4, 5, 118], [2.2, 4, 112], [7, 9, 124], [12.6, 3, 105], [17.2, 7, 130]]) {
+      let turn = 0, y = [0, 0, 0, 0];
+      for (let i = 0; i < syllables * 0.2 * rate; i++) {
+        const t = i / rate, k = Math.floor(t / 0.2), in1 = (t % 0.2) / 0.2, along = t / (syllables * 0.2);
+        turn += hz * (1.12 - 0.22 * along + 0.04 * Math.sin(k * 2.1)) / rate;
+        // Each syllable starts with a little hiss, then a vowel: a buzz through two resonances.
+        const loud = Math.pow(Math.sin(Math.PI * Math.min(1, in1 * 1.05)), 0.6), hiss = in1 < 0.16 ? (Math.random() - 0.5) * 0.5 : 0;
+        const buzz = (2 * (turn % 1) - 1) * loud, v = vowels[(k * 5 + syllables) % 6];
+        let sum = 0;
+        for (let f = 0; f < 2; f++) {
+          const r = Math.exp(-Math.PI * (70 + 40 * f) / rate), a = 2 * r * Math.cos(2 * Math.PI * v[f] / rate);
+          const now = buzz * (1 - r) * 1.6 + a * y[2 * f] - r * r * y[2 * f + 1];
+          y[2 * f + 1] = y[2 * f]; y[2 * f] = now;
+          sum += now * (f ? 0.6 : 1);
+        }
+        out[Math.round(from * rate) + i] = Math.tanh(sum * 0.5) * 0.5 + hiss * 0.12;
+      }
+    }
+    return buffer;
+  }
+
   // Controls that a MIDI controller can move: any with a cc, on any channel.
   function midi(controls, say) {
     if (!navigator.requestMIDIAccess) { say("no MIDI in this browser"); return; }
@@ -212,10 +239,11 @@ Lab.sketch = (() => {
 
   // Starts the sketch: a bar along the top with the sound source and MIDI, and the sound itself.
   // show(shown, peak), 30 times a second, gets what lab.show sent and the in and out peaks.
-  return (controls, show = () => {}) => {
+  // { test: "voice" } swaps the test riff for a made-up voice.
+  return (controls, show = () => {}, { test = "riff" } = {}) => {
     const bar = document.createElement("div");
     bar.className = "sketch-bar";
-    bar.innerHTML = `<button type="button" data-do="riff">&#9654; Test riff</button><button type="button" data-do="file">Audio file</button><button type="button" data-do="mic">Mic / interface</button><button type="button" data-do="stop">Stop</button><span data-say="midi"></span><span data-say="error"></span><input type="file" accept="audio/*" hidden>`;
+    bar.innerHTML = `<button type="button" data-do="riff">&#9654; Test ${test}</button><button type="button" data-do="file">Audio file</button><button type="button" data-do="mic">Mic / interface</button><button type="button" data-do="stop">Stop</button><span data-say="midi"></span><span data-say="error"></span><input type="file" accept="audio/*" hidden>`;
     document.body.appendChild(bar);
     const say = (what, text) => { bar.querySelector(`[data-say="${what}"]`).textContent = text; };
     const file = bar.querySelector("input");
@@ -255,7 +283,7 @@ Lab.sketch = (() => {
       try { say("error", ""); await start(); await what(); lit(which); } catch (error) { say("error", `${error.name}: ${error.message}`); }
     };
     const on = (which, what) => { bar.querySelector(`[data-do="${which}"]`).onclick = what; };
-    on("riff", run("riff", () => play(riff(context))));
+    on("riff", run("riff", () => play((test === "voice" ? babble : riff)(context))));
     on("file", () => file.click());
     file.onchange = run("file", async () => { if (file.files[0]) play(await context.decodeAudioData(await file.files[0].arrayBuffer())); file.value = ""; });
     on("mic", run("mic", async () => {

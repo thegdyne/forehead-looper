@@ -33,7 +33,11 @@
 .controls .ctrl { padding-top: 13px; }
 .controls .ctrl > .cc-badge { top: -2px; right: auto; left: 50%; transform: translateX(-50%); }
 .controls .q-meter { min-width: 110px; }
-.controls.faders { align-items: stretch; height: 250px; }
+.controls.faders { flex-wrap: nowrap; align-items: stretch; height: 250px; }
+/* For the buttons that are hit while performing. */
+.controls.big { flex-wrap: nowrap; align-items: stretch; }
+.controls.big .pill-ctrl { flex: 1; }
+.controls.big .pill-btn { height: 62px; font-size: 20px; border-radius: 11px; }
 .plate .pill-ctrl, .well .pill-ctrl { min-width: 92px; }
 
 .sketch-bar {
