@@ -57,7 +57,7 @@ const c = Lab.controls([
   { id: "hold",        name: "Hold Phrase", kind: "toggle",  cc: 105 },
   { id: "shut_up",     name: "Shut Up",     kind: "trigger", cc: 102 },
   { id: "dry",         name: "Dry",         kind: "toggle",  def: 1, cc: 106 },
-  { id: "transform",   name: "Transform",   labels: ["Clean", "Octave Down", "Reverse", "Telephone"], def: 0, cc: 77 },
+  { id: "transform",   name: "Transform",   labels: ["Clean", "Octave Down", "Reverse", "Telephone", "Guttural"], def: 0, cc: 77 },
   { id: "overlap",     name: "Overlap",     labels: ["Yield", "Duck", "Talk Over"], def: 0, cc: 75 },
   { id: "silence",     name: "Silence",     labels: ["Once", "Walk"], def: 0, cc: 33 }
 ]);
@@ -142,7 +142,7 @@ const LONGEST = 20, LEAD_IN = 0.15, TAIL = 0.1, SHORTEST = 0.3;   // seconds
 const ROOM = LONGEST + 5;                              // a slot also holds the longest Gap that follows a phrase
 const BINS = ROOM * 20;                                // its picture: one peak for each 50 ms
 const IDLE = 0, SPEAKING = 1, PAUSED = 2;              // the listening machine
-const OCTAVE_DOWN = 1, REVERSE = 2, TELEPHONE = 3;
+const OCTAVE_DOWN = 1, REVERSE = 2, TELEPHONE = 3, GUTTURAL = 4;
 const YIELD = 0, DUCK = 1;
 
 const loudness = db => Math.pow(10, db / 20);
@@ -161,6 +161,41 @@ class Filter {
     this.z1 = this.b1 * x - this.a1 * y + this.z2;
     this.z2 = this.b0 * x - this.a2 * y;
     return y;
+  }
+}
+
+// A mic pushed far too hard. It is squashed until the breaths are as loud as the words, a second
+// voice growls an octave under it, both are torn up together, and air hisses along with the words.
+class Throat {
+  constructor(lab, rate) {
+    this.growl = lab.slip().set({ semitones: -12, harmony: 0, feedback: 0, tone: 0.6, seconds: 0.05 });
+    this.into = { left: new Float32Array(128), right: new Float32Array(128) };
+    this.fade = new Float32Array(128);
+    this.size = 0;
+    this.attack = 1 - Math.exp(-1 / (0.002 * rate)); this.release = 1 - Math.exp(-1 / (0.09 * rate));
+    this.boom = new Filter("high", 160, rate); this.air = new Filter("high", 2800, rate);
+    this.lows = new Filter("high", 220, rate); this.bite = new Filter("high", 1500, rate);
+    this.highs = [new Filter("low", 5200, rate), new Filter("low", 5200, rate)];
+  }
+  // One sample of the reply, and how far it is faded up.
+  take(i, x, fade) {
+    const y = this.boom.run(x), size = Math.abs(y);
+    this.size += (size - this.size) * (size > this.size ? this.attack : this.release);
+    this.into.left[i] = this.into.right[i] = y * 0.4 / (this.size + 0.012);   // up to 30 dB more, for the breaths
+    this.fade[i] = fade;
+  }
+  // Adds the block to `out`.
+  give(out, n) {
+    const low = this.growl.run(this.into);
+    for (let i = 0; i < n; i++) {
+      const heard = Math.min(1, this.size * 12), hiss = this.air.run(Math.random() - 0.5) * 0.5 * heard;
+      let y = 1.1 * this.into.left[i] + 1.3 * low.left[i] + hiss;
+      y = Math.tanh(5 * y + 0.9) - 0.716;                 // lopsided, like a small mic giving up
+      y = Math.max(-0.8, Math.min(0.8, 1.5 * this.lows.run(y)));
+      y += 0.5 * this.bite.run(y);
+      for (const f of this.highs) y = f.run(y);
+      out[i] += 0.3 * y * this.fade[i];
+    }
   }
 }
 
@@ -193,6 +228,7 @@ class Canon {
     this.slip = lab.slip().set({ semitones: -12, harmony: 0, feedback: 0, tone: 1, seconds: 0.08 });
     this.toSlip = { left: new Float32Array(128), right: new Float32Array(128) };
     this.phone = [new Filter("high", 300, rate), new Filter("high", 300, rate), new Filter("low", 3400, rate), new Filter("low", 3400, rate)];
+    this.throat = new Throat(lab, rate);
     this.was = { answer: 0, hold: 0, shut_up: 0 };
     this.sinceShown = 0;
   }
@@ -376,7 +412,7 @@ class Canon {
       this.ducked += (duck - this.ducked) * glide * 0.4;
       this.dry += (dry - this.dry) * glide;
 
-      let plain = 0, down = 0, phone = 0;
+      let plain = 0, down = 0, phone = 0, throat = 0, throatFade = 0;
       for (const v of this.voices) {
         if (!v.on) continue;
         const from = this.slots[v.slot], step = v.transform === REVERSE ? v.length - 1 - v.at : v.at;
@@ -384,17 +420,20 @@ class Canon {
         const y = from.sound[(from.from + step) % this.size] * Math.max(0, v.gain) * Math.min(1, (v.length - v.at) / fade);
         if (v.transform === OCTAVE_DOWN) down += y;
         else if (v.transform === TELEPHONE) phone += y;
+        else if (v.transform === GUTTURAL) { throat += y; throatFade = Math.max(throatFade, Math.max(0, v.gain) * Math.min(1, (v.length - v.at) / fade)); }
         else plain += y;
         if (++v.at >= v.length || v.gain <= 0) { v.on = false; if (this.replying === v) this.replying = null; }
       }
       for (const f of this.phone) phone = f.run(phone);
+      this.throat.take(i, throat, throatFade);
       this.toSlip.left[i] = this.toSlip.right[i] = down;
-      output.left[i] = (plain + 0.6 * Math.tanh(4 * phone)) * this.level * this.ducked;
-      output.right[i] = this.level * this.ducked;    // kept for the octave, below
+      output.left[i] = plain + 0.6 * Math.tanh(4 * phone);
+      output.right[i] = this.level * this.ducked;    // kept until the rest has been added, below
     }
+    this.throat.give(output.left, n);
     const low = this.slip.run(this.toSlip);
     for (let i = 0; i < n; i++) {
-      const reply = output.left[i] + 0.8 * 0.5 * (low.left[i] + low.right[i]) * output.right[i];
+      const reply = (output.left[i] + 0.8 * 0.5 * (low.left[i] + low.right[i])) * output.right[i];
       const size = Math.abs(reply);
       this.sentNow += (size - this.sentNow) * (size > this.sentNow ? attack : release);
       this.sent = Math.max(this.sentNow, this.sent * fading);
