@@ -1,9 +1,12 @@
 {
   "canvas": { "width": 960, "height": 480 },
-  "faceplate": { "width": 1180, "height": 990 },
+  "faceplate": {
+    "width": 1180, "height": 990,
+    "display": { "x": 46, "y": 51, "width": 1088, "height": 196, "border": 6 }
+  },
   "components": [
-    { "id": "knob_brass_large", "type": "knob", "frames": 64, "tile": 128 },
-    { "id": "btn_pill_amber", "type": "button", "frames": 2, "tile": 128 },
+    { "id": "knob_brass_large", "type": "knob", "frames": 64, "tile": 256 },
+    { "id": "btn_pill_amber", "type": "button", "frames": 2, "tile": 256 },
     { "id": "switch_toggle_chrome", "type": "switch", "frames": 2, "tile": 128 },
     { "id": "led_amber", "type": "led", "frames": 2, "tile": 128 },
     { "id": "fader_cap_bakelite", "type": "fader_cap", "frames": 1, "tile": 128 }

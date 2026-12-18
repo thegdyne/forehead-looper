@@ -117,6 +117,71 @@ def make_bakelite_mat(name, color):
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     return mat
 
+def make_panel_mat(name, dark, light, worn, grain, roughness, wear):
+    # A faceplate material, in units of 100 page pixels: grain running up the plate, bump from
+    # the grain, and edges rubbed through to `worn`. `grain` and `wear` are 0 to 1.
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    if mat.node_tree is None:
+        mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    link = nt.links.new
+
+    def node(kind, values=None, **settings):
+        made = nt.nodes.new(kind)
+        for key, value in settings.items():
+            setattr(made, key, value)
+        for key, value in (values or {}).items():
+            made.inputs[key].default_value = value
+        return made
+
+    # Where it is in the world, so the grain is the same size on every part.
+    place = node("ShaderNodeNewGeometry")
+    along = node("ShaderNodeMapping", {"Scale": (1.0, 0.06, 1.0)})
+    link(place.outputs["Position"], along.inputs["Vector"])
+    rings = node("ShaderNodeTexWave", {"Scale": 5.0, "Distortion": 7.0, "Detail": 4.0, "Detail Scale": 1.6},
+                 wave_type="BANDS", bands_direction="X")
+    fibres = node("ShaderNodeTexNoise", {"Scale": 55.0, "Detail": 6.0, "Roughness": 0.65})
+    link(along.outputs["Vector"], rings.inputs["Vector"])
+    link(along.outputs["Vector"], fibres.inputs["Vector"])
+    wood = node("ShaderNodeMath", {1: 0.45}, operation="MULTIPLY_ADD")   # fibres * 0.45 + rings * 0.55
+    ring_part = node("ShaderNodeMath", {1: 0.55}, operation="MULTIPLY")
+    link(rings.outputs["Fac"], ring_part.inputs[0])
+    link(fibres.outputs["Fac"], wood.inputs[0])
+    link(ring_part.outputs["Value"], wood.inputs[2])
+
+    # ShaderNodeMix has a socket for each data type: 6 and 7 are the colours, output 2 theirs.
+    tone = node("ShaderNodeMix", {6: dark, 7: light}, data_type="RGBA")
+    link(wood.outputs["Value"], tone.inputs[0])
+
+    # Near an edge the rounded normal leans away from the real one. Noise breaks the line up.
+    rounded = node("ShaderNodeBevel", {"Radius": 0.05}, samples=8)
+    lean = node("ShaderNodeVectorMath", operation="DOT_PRODUCT")
+    link(rounded.outputs["Normal"], lean.inputs[0])
+    link(place.outputs["Normal"], lean.inputs[1])
+    edge = node("ShaderNodeMapRange", {"From Min": 0.995, "From Max": 0.85, "To Min": 0.0, "To Max": 1.0})
+    link(lean.outputs["Value"], edge.inputs["Value"])
+    scuffs = node("ShaderNodeTexNoise", {"Scale": 9.0, "Detail": 5.0})
+    link(place.outputs["Position"], scuffs.inputs["Vector"])
+    patches = node("ShaderNodeMapRange", {"From Min": 0.42, "From Max": 0.6, "To Min": 0.0, "To Max": wear})
+    link(scuffs.outputs["Fac"], patches.inputs["Value"])
+    rubbed = node("ShaderNodeMath", operation="MULTIPLY")
+    link(edge.outputs["Result"], rubbed.inputs[0])
+    link(patches.outputs["Result"], rubbed.inputs[1])
+    colour = node("ShaderNodeMix", {7: worn}, data_type="RGBA")
+    link(rubbed.outputs["Value"], colour.inputs[0])
+    link(tone.outputs[2], colour.inputs[6])
+
+    bump = node("ShaderNodeBump", {"Strength": grain, "Distance": 0.012})
+    link(wood.outputs["Value"], bump.inputs["Height"])
+    bsdf = node("ShaderNodeBsdfPrincipled", {"Metallic": 0.0, "Roughness": roughness,
+                                             "Coat Weight": 0.35, "Coat Roughness": 0.18})
+    link(colour.outputs[2], bsdf.inputs["Base Color"])
+    link(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    out = node("ShaderNodeOutputMaterial")
+    link(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
 def make_led_mat(name, color, active):
     mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     if mat.node_tree is None:
@@ -328,6 +393,22 @@ def linear(color):
     # The palette holds screen (sRGB) values; a material takes linear ones.
     return [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in color[:3]] + [color[3]]
 
+def add_box(x, y, z, width, height, depth, mat=None):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, scale=(width, height, depth), location=(x, y, z))
+    box = bpy.context.active_object
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)   # even bevels
+    if mat:
+        box.data.materials.append(mat)
+    return box
+
+def cut(box, x, y, z, width, height, depth):
+    # Takes a block out of `box`. Before its bevel, so the cut's edges are rounded too.
+    cutter = add_box(x, y, z, width, height, depth)
+    cutter.hide_render = True
+    hole = box.modifiers.new("Cut", "BOOLEAN")
+    hole.operation = "DIFFERENCE"
+    hole.object = cutter
+
 def render_faceplate(scene, theme, size, out_dir):
     scale = int(theme["render"].get("faceplate_scale", 2))
     scene.render.resolution_x = size["width"] * scale
@@ -345,22 +426,33 @@ def render_faceplate(scene, theme, size, out_dir):
         light.visible_glossy = False
     scene.camera.location.z = 30.0
 
-    walnut = make_bakelite_mat("RuminationWalnut", linear(theme["palette"]["walnut_cheek"]))
-    walnut.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.58
-    enamel = make_bakelite_mat("RuminationEnamel", linear(theme["palette"]["enamel_green"]))
-    enamel.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.16
+    def shade(colour, by):
+        return [c * by for c in colour[:3]] + [1.0]
+
+    walnut_colour = linear(theme["palette"]["walnut_cheek"])
+    enamel_colour = linear(theme["palette"]["enamel_green"])
+    walnut = make_panel_mat("RuminationWalnut", shade(walnut_colour, 0.45), shade(walnut_colour, 2.2),
+                            shade(walnut_colour, 5.0), grain=0.7, roughness=0.5, wear=0.6)
+    # Painted timber: the grain only just shows, and the edges are down to the wood.
+    enamel = make_panel_mat("RuminationEnamel", shade(enamel_colour, 0.75), shade(enamel_colour, 1.15),
+                            shade(walnut_colour, 4.0), grain=0.22, roughness=0.3, wear=0.8)
     brass = make_brass_mat("RuminationBrass", theme["palette"]["brass_aged"])
 
-    bpy.ops.mesh.primitive_cube_add(size=1.0, scale=(w, h, 0.35), location=(0, 0, 0.175))
-    cheeks = bpy.context.active_object
-    cheeks.data.materials.append(walnut)
-    add_bevel_weighted(cheeks, width=0.05)
+    add_bevel_weighted(add_box(0, 0, 0.175, w, h, 0.35, walnut), width=0.05)
 
     # The page's own layout: 26 pixels of walnut each side, screws in the plate's corners.
-    bpy.ops.mesh.primitive_cube_add(size=1.0, scale=(w - 0.52, h - 0.06, 0.12), location=(0, 0, 0.36))
-    plate = bpy.context.active_object
-    plate.data.materials.append(enamel)
+    plate = add_box(0, 0, 0.36, w - 0.52, h - 0.06, 0.12, enamel)
+
+    # The display's frame, where the page has its display (.oled-bezel), sunk into the plate.
+    # The plate's top is at 0.42, the frame's at 0.39.
+    d = size["display"]
+    dw, dh, rim = d["width"] / 100.0, d["height"] / 100.0, d["border"] / 100.0
+    dx, dy = d["x"] / 100.0 + dw / 2 - w / 2, h / 2 - d["y"] / 100.0 - dh / 2
+    cut(plate, dx, dy, 0.42, dw + 0.02, dh + 0.02, 0.16)
     add_bevel_weighted(plate, width=0.02)
+    frame = add_box(dx, dy, 0.365, dw, dh, 0.05, brass)
+    cut(frame, dx, dy, 0.365, dw - 2 * rim, dh - 2 * rim, 0.2)
+    add_bevel_weighted(frame, width=0.012)
 
     sx, sy = w / 2 - 0.26 - 0.13, h / 2 - 0.13
     for x, y in [(-sx, sy), (sx, sy), (-sx, -sy), (sx, -sy)]:

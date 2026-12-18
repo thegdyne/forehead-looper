@@ -11,7 +11,7 @@
     --walnut: #2a160b;
     --enamel: #193526;
     --cream: #f2e8cc;
-    --cream-dim: rgba(242, 232, 204, 0.55);
+    --cream-dim: rgba(242, 232, 204, 0.75);
     --brass-hi: #f5e2a3;
     --brass-mid: #c59b43;
     --brass-lo: #6e521b;
@@ -90,9 +90,7 @@
 
   /* OLED Chamber */
   .oled-bezel {
-    height: 196px; padding: 6px; border-radius: 8px;
-    background: linear-gradient(145deg, #d6b25e 0%, #7d5e21 45%, #3c2c0d 100%);
-    box-shadow: 0 6px 14px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,245,205,0.55);
+    height: 196px; padding: 6px;   /* the brass frame is in faceplate.png (components.json, display) */
   }
   .oled-screen {
     width: 100%; height: 100%; background: var(--oled-bg); border-radius: 4px;
@@ -125,7 +123,7 @@
   /* Left: Lorenz Chaotic Modulation Strip */
   .lorenz-strip {
     display: grid; grid-template-columns: 184px 1fr; gap: 12px;
-    background: rgba(4, 9, 7, 0.72);
+    background: rgba(4, 9, 7, 0.36);
     border: 1px solid rgba(197, 155, 67, 0.32);
     border-radius: 6px; padding: 8px 10px; align-items: center;
     box-shadow: inset 0 2px 8px rgba(0,0,0,0.65);
@@ -165,7 +163,7 @@
   /* Right: Capacitor Bank (C1-C4) */
   .cap-bank-strip {
     display: flex; flex-direction: column; gap: 6px;
-    background: rgba(4, 9, 7, 0.72);
+    background: rgba(4, 9, 7, 0.36);
     border: 1px solid rgba(197, 155, 67, 0.32);
     border-radius: 6px; padding: 8px 10px;
     box-shadow: inset 0 2px 8px rgba(0,0,0,0.65);
@@ -236,7 +234,7 @@
     padding-top: 2px;
   }
   .pane {
-    background: rgba(8, 19, 13, 0.42);
+    background: rgba(8, 19, 13, 0.18);
     border: 1px solid rgba(197, 155, 67, 0.25);
     border-radius: 6px; padding: 10px 12px;
     display: flex; flex-direction: column; gap: 7px;
@@ -266,7 +264,7 @@
   /* Pre-Looper Mode Selector Strip (REV | DLY) */
   .mode-switch-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    background: rgba(4, 9, 7, 0.65);
+    background: rgba(4, 9, 7, 0.32);
     border: 1px solid rgba(197, 155, 67, 0.28);
     border-radius: 5px; padding: 6px 10px;
     margin-top: 6px;
@@ -330,7 +328,7 @@
   /* Pan Attenuverter Row */
   .pan-att-row {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
-    background: rgba(4, 10, 7, 0.45);
+    background: rgba(4, 10, 7, 0.24);
     border: 1px solid rgba(197, 155, 67, 0.18);
     border-radius: 5px; padding: 5px 4px;
   }
@@ -446,8 +444,8 @@
     <div class="cheek left"></div>
     <div class="faceplate">
       <div class="header">
-        <div class="subbrand">Peculiar Instruments — Single-Pane Instrument v25</div>
-        <div class="nameplate">Four Head Looper</div>
+        <div class="subbrand">Four Head Looper</div>
+        <div class="nameplate">Rumination Lab</div>
         <button class="audio-btn" id="audioToggle">Audio: Off</button>
         <div class="input-strip">
           <div class="input-level" id="inputLevel" data-param="input_level" title="Input level. Drag up or down, double-click to reset">
@@ -933,28 +931,29 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // The pictures: assets/layout.json, made by assets/blender/rumination-lab/build_library.py.
-  // `part` is where the object is in its 128 x 128 tile: left, top, width, height.
-  const TILE = 128;
+  // `part` is where the object is in its square tile, whatever size that was rendered at: left,
+  // top, width, height, each 0 to 1. It is the object's size in build_library.py over the 2.2
+  // units a tile shows, less a hair so the soft edge of the render stays out.
   const STRIPS = {
-    knob:   { file: "knob_brass_large_strip.png",     frames: 64, part: [18.6, 18.6, 90.8, 90.8], round: true },
-    button: { file: "btn_pill_amber_strip.png",       frames: 2,  part: [24.7, 48.9, 78.6, 30.2] },
-    toggle: { file: "switch_toggle_chrome_strip.png", frames: 2,  part: [44.2, 44.2, 39.6, 39.6], round: true },
-    led:    { file: "led_amber_strip.png",            frames: 2,  part: [47.7, 47.7, 32.6, 32.6], round: true },
-    fader:  { file: "fader_cap_bakelite_strip.png",   frames: 1,  part: [36.4, 54.1, 55.2, 19.8] }
+    knob:   { file: "knob_brass_large_strip.png",     frames: 64, part: [0.1509, 0.1509, 0.6982, 0.6982], round: true },
+    button: { file: "btn_pill_amber_strip.png",       frames: 2,  part: [0.1986, 0.3873, 0.6027, 0.2255] },
+    toggle: { file: "switch_toggle_chrome_strip.png", frames: 2,  part: [0.3509, 0.3509, 0.2982, 0.2982], round: true },
+    led:    { file: "led_amber_strip.png",            frames: 2,  part: [0.3782, 0.3782, 0.2436, 0.2436], round: true },
+    fader:  { file: "fader_cap_bakelite_strip.png",   frames: 1,  part: [0.2895, 0.4282, 0.4209, 0.1436] }
   };
 
   // Puts a strip in `el`: an <img> in a box that shows one frame. `height` is in pixels; the
   // width is too, or all of `el` when left out. Returns show(0 to 1), which picks the frame.
   function putStrip(el, kind, height, width) {
     const { file, frames, part: [x, y, w, h], round } = STRIPS[kind];
-    const tileH = TILE * height / h;
+    const tileH = height / h;
     const box = document.createElement("div"), img = document.createElement("img");
     box.className = round ? "strip round" : "strip";
     box.style.height = height + "px";
     box.style.width = width ? width + "px" : "100%";
     box.style.setProperty("--tile", tileH + "px");
     img.src = "./assets/" + file; img.alt = ""; img.draggable = false;
-    img.style.width = (100 * TILE / w) + "%"; img.style.height = (tileH * frames) + "px";
+    img.style.width = (100 / w) + "%"; img.style.height = (tileH * frames) + "px";
     img.style.marginLeft = (-100 * x / w) + "%"; img.style.marginTop = (-y * height / h) + "px";
     box.appendChild(img);
     el.replaceChildren(box);
