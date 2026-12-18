@@ -364,7 +364,7 @@ TEST_CASE ("Looper: in the plugin, with the input from the host and REC from a M
             juce::FloatVectorOperations::fill (audio.getWritePointer (c), level, 480);
         juce::MidiBuffer midi;
         if (press >= 0)
-            midi.addEvent (juce::MidiMessage::controllerEvent (16, 77, press), 0);
+            midi.addEvent (juce::MidiMessage::controllerEvent (16, 103, press), 0);
         plugin.processBlock (audio, midi);
     };
     block (0.5f, 127);
