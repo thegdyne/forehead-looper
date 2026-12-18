@@ -19,6 +19,13 @@
     --amber: #ffb53a;
     --cyan: #5ce1ff;
     --coral: #ff5a3c;
+    /* Depth. The light is warm and from the top left, so every shadow falls down and right. */
+    --glass: linear-gradient(160deg, rgba(20,22,18,0.62) 0%, rgba(9,11,9,0.7) 45%, rgba(5,7,6,0.76) 100%);
+    --well: inset 2px 3px 7px rgba(0,0,0,0.75), inset 0 0 18px rgba(0,0,0,0.45), 0 1px 0 rgba(255,232,190,0.14);
+    --slot: inset 1px 3px 6px rgba(0,0,0,0.95), inset 0 0 0 1px rgba(0,0,0,0.6), 0 0 0 1px rgba(197,155,67,0.28), 0 2px 0 rgba(255,232,190,0.08);
+    --rim: 1px solid rgba(197,155,67,0.34);
+    --ground: 1px 2px 2px rgba(0,0,0,0.75), 3px 7px 10px rgba(0,0,0,0.6);
+    --ground-small: 1px 1px 1px rgba(0,0,0,0.75), 2px 4px 5px rgba(0,0,0,0.55);
   }
   * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
   html, body {
@@ -54,6 +61,20 @@
     display: flex; align-items: stretch; border-radius: 10px;
     box-shadow: 0 30px 70px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.12);
     background: var(--enamel) url("./assets/faceplate.png") center / 100% 100% no-repeat;
+  }
+  /* The light on the chassis: over faceplate.png, under every control. */
+  .stage::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background:
+      radial-gradient(ellipse 75% 65% at 12% 4%, rgba(255,206,138,0.24), transparent 70%),
+      radial-gradient(ellipse 85% 85% at 45% 42%, transparent 55%, rgba(0,0,0,0.42) 100%);
+    box-shadow: inset 2px 2px 1px rgba(255,228,184,0.24), inset -2px -2px 2px rgba(0,0,0,0.65), inset 0 0 40px rgba(0,0,0,0.3);
+  }
+  /* Glass over a display: shade at the edges and a sheen across the corner. */
+  .oled-screen::after, .lorenz-scope-wrap::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(118deg, rgba(255,240,214,0.1) 0%, rgba(255,240,214,0.035) 24%, transparent 24.5%);
+    box-shadow: inset 3px 4px 12px rgba(0,0,0,0.85), inset 0 0 0 1px rgba(0,0,0,0.8);
   }
   .cheek { width: 26px; align-self: stretch; }   /* the walnut and the screws are in faceplate.png */
   .faceplate {
@@ -94,7 +115,7 @@
   }
   .oled-screen {
     width: 100%; height: 100%; background: var(--oled-bg); border-radius: 4px;
-    position: relative; overflow: hidden; box-shadow: inset 0 0 24px rgba(0,0,0,0.95);
+    position: relative; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,0.7);
     display: flex; flex-direction: column;
   }
   #waveCanvas { width: 100%; height: 144px; display: block; }
@@ -123,14 +144,13 @@
   /* Left: Lorenz Chaotic Modulation Strip */
   .lorenz-strip {
     display: grid; grid-template-columns: 184px 1fr; gap: 12px;
-    background: rgba(4, 9, 7, 0.36);
-    border: 1px solid rgba(197, 155, 67, 0.32);
+    background: var(--glass); border: var(--rim);
     border-radius: 6px; padding: 8px 10px; align-items: center;
-    box-shadow: inset 0 2px 8px rgba(0,0,0,0.65);
+    box-shadow: var(--well);
   }
   .lorenz-scope-wrap {
     position: relative; width: 184px; height: 102px; border-radius: 4px;
-    background: #030608; border: 1px solid rgba(92, 225, 255, 0.25); overflow: hidden;
+    background: #030608; border: var(--rim); overflow: hidden;
   }
   #lorenzCanvas { width: 184px; height: 102px; display: block; }
   .lorenz-meta { display: flex; flex-direction: column; gap: 7px; }
@@ -163,10 +183,9 @@
   /* Right: Capacitor Bank (C1-C4) */
   .cap-bank-strip {
     display: flex; flex-direction: column; gap: 6px;
-    background: rgba(4, 9, 7, 0.36);
-    border: 1px solid rgba(197, 155, 67, 0.32);
+    background: var(--glass); border: var(--rim);
     border-radius: 6px; padding: 8px 10px;
-    box-shadow: inset 0 2px 8px rgba(0,0,0,0.65);
+    box-shadow: var(--well);
   }
   .cap-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .cap-mix-box { display: flex; align-items: center; gap: 5px; flex: 1; max-width: 145px; }
@@ -177,12 +196,18 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-variant-numeric: tabular-nums;
   }
+  /* Warm light behind each cell, seen round it and through its glass. */
+  .cap-col { position: relative; isolation: isolate; }
+  .cap-col::before {
+    content: ""; position: absolute; z-index: -1; left: -8px; right: -8px; top: -14px; height: 84px; pointer-events: none;
+    background: radial-gradient(ellipse closest-side, rgba(255,168,66,0.42), rgba(255,140,40,0.16) 55%, transparent);
+  }
   .cap-tube {
     width: 100%; max-width: 54px; height: 54px;
     position: relative; border-radius: 6px 6px 4px 4px;
-    background: linear-gradient(90deg, #050907 0%, #0b120e 45%, #040705 100%);
-    border: 1px solid rgba(255,255,255,0.16);
-    box-shadow: inset 0 0 12px rgba(0,0,0,0.95);
+    background: linear-gradient(90deg, rgba(5,7,6,0.88) 0%, rgba(12,12,9,0.6) 45%, rgba(4,5,4,0.88) 100%);
+    border: var(--rim);
+    box-shadow: inset 1px 3px 9px rgba(0,0,0,0.9);
     overflow: hidden;
     transition: box-shadow 0.08s ease, border-color 0.08s ease;
   }
@@ -220,7 +245,7 @@
   .cap-state.dec { color: var(--cyan); border-color: var(--cyan); }
   .cap-trig-btn {
     width: 100%; height: 17px; border-radius: 2px; overflow: hidden;
-    background: none; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.6);
+    background: none; border: none; box-shadow: var(--ground-small);
     color: var(--cream); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 7px; letter-spacing: 0.08em; cursor: pointer; padding: 0;
   }
@@ -234,11 +259,10 @@
     padding-top: 2px;
   }
   .pane {
-    background: rgba(8, 19, 13, 0.18);
-    border: 1px solid rgba(197, 155, 67, 0.25);
+    background: var(--glass); border: var(--rim);
     border-radius: 6px; padding: 10px 12px;
     display: flex; flex-direction: column; gap: 7px;
-    box-shadow: inset 0 2px 6px rgba(0,0,0,0.45);
+    box-shadow: var(--well);
   }
   .section-label {
     font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
@@ -254,18 +278,17 @@
   .fader-ctrl { position: relative; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; }
   .fader-track {
     position: relative; width: 22px; flex: 1; margin: 14px 0 4px 0;
-    background: #0b140f; border-radius: 3px;
-    box-shadow: inset 0 2px 5px rgba(0,0,0,0.9), 0 1px 0 rgba(255,255,255,0.08);
+    background: linear-gradient(90deg, #070a08, #10140f 50%, #070a08); border-radius: 3px;
+    box-shadow: var(--slot);
   }
   .fader-slot { position: absolute; left: 50%; top: 8px; bottom: 8px; width: 3px; transform: translateX(-50%); background: #030604; }
-  .fader-cap { position: absolute; left: 50%; width: 38px; height: 15px; transform: translate(-50%, 50%); box-shadow: 0 3px 6px rgba(0,0,0,0.75); }
+  .fader-cap { position: absolute; left: 50%; width: 38px; height: 15px; transform: translate(-50%, 50%); box-shadow: var(--ground); }
   .fader-cap.mod-ghost { opacity: 0.4; pointer-events: none; box-shadow: 0 0 0 1px var(--cyan); }
 
   /* Pre-Looper Mode Selector Strip (REV | DLY) */
   .mode-switch-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    background: rgba(4, 9, 7, 0.32);
-    border: 1px solid rgba(197, 155, 67, 0.28);
+    background: rgba(2, 4, 3, 0.45); border: var(--rim); box-shadow: var(--well);
     border-radius: 5px; padding: 6px 10px;
     margin-top: 6px;
   }
@@ -321,15 +344,14 @@
   .ctrl .cc-badge { top: -3px; right: 0; }
   .knob-wrap { width: 52px; height: 52px; position: relative; display: flex; align-items: center; justify-content: center; }
   .knob-arc { position: absolute; inset: 0; pointer-events: none; }
-  .knob-crown { width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 4px 8px rgba(0,0,0,0.75); }
+  .knob-crown { width: 40px; height: 40px; border-radius: 50%; box-shadow: var(--ground); }
   .loop-dot { position: absolute; bottom: -2px; left: -2px; border-radius: 50%; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.8); }
   .loop-dot.on { box-shadow: 0 0 7px var(--amber); }
 
   /* Pan Attenuverter Row */
   .pan-att-row {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
-    background: rgba(4, 10, 7, 0.24);
-    border: 1px solid rgba(197, 155, 67, 0.18);
+    background: rgba(2, 4, 3, 0.4); border: var(--rim); box-shadow: var(--well);
     border-radius: 5px; padding: 5px 4px;
   }
   .pan-att-cell { display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -346,25 +368,27 @@
     background: none; color: var(--cream); text-shadow: 0 1px 2px rgba(0,0,0,0.8);
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; letter-spacing: 0.08em;
     cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;
-    box-shadow: 0 3px 6px rgba(0,0,0,0.6);
+    box-shadow: var(--ground);
   }
+  .pill-btn:active, .cap-trig-btn:active { box-shadow: 1px 1px 2px rgba(0,0,0,0.8); }   /* pressed: closer to the panel */
   .pill-btn.active { color: var(--jcol, var(--amber)); }
   .pill-btn.switch { overflow: visible; box-shadow: none; gap: 7px; }
+  .toggle { border-radius: 50%; box-shadow: var(--ground-small); }
   .jewel { border-radius: 50%; }
   .active > .jewel { box-shadow: 0 0 8px var(--jcol, var(--amber)); }
 
   .sub-strip { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 4px; }
   .xfader-ctrl { position: relative; flex: 1; height: 30px; cursor: ew-resize; display: flex; align-items: center; }
-  .xfader-track { position: relative; width: 100%; height: 11px; background: #0b140f; border-radius: 3px; box-shadow: inset 0 2px 5px rgba(0,0,0,0.9); }
-  .xfader-cap { position: absolute; top: 50%; width: 30px; height: 14px; transform: translate(-50%, -50%) rotate(90deg); box-shadow: 0 3px 6px rgba(0,0,0,0.75); }
+  .xfader-track { position: relative; width: 100%; height: 11px; background: linear-gradient(180deg, #070a08, #10140f 50%, #070a08); border-radius: 3px; box-shadow: var(--slot); }
+  .xfader-cap { position: absolute; top: 50%; width: 30px; height: 14px; transform: translate(-50%, -50%) rotate(90deg); box-shadow: 2px -1px 2px rgba(0,0,0,0.75), 7px -3px 10px rgba(0,0,0,0.6); }
 
   /* Small Modulation Attenuverters (-100%..+100%, noon = 0) */
   .att-wrap {
     display: flex; flex-direction: column; align-items: center; gap: 1px;
     margin-top: 2px; cursor: ns-resize; position: relative;
   }
-  .att-dial { width: 23px; height: 23px; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.75); }
-  .att-dial.active { box-shadow: 0 0 0 1px var(--cyan), 0 0 6px rgba(92, 225, 255, 0.45); }
+  .att-dial { width: 23px; height: 23px; border-radius: 50%; box-shadow: var(--ground-small); }
+  .att-dial.active { box-shadow: 0 0 0 1px var(--cyan), 0 0 6px rgba(92, 225, 255, 0.45), var(--ground-small); }
 
   .att-val {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -409,7 +433,7 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums;
   }
   .input-level { position: relative; display: flex; align-items: center; gap: 6px; cursor: ns-resize; font-size: 9px; letter-spacing: 0.12em; }
-  .input-dial { width: 26px; height: 26px; border-radius: 50%; box-shadow: 0 2px 4px rgba(0,0,0,0.75); }
+  .input-dial { width: 26px; height: 26px; border-radius: 50%; box-shadow: var(--ground-small); }
   .input-db { width: 50px; text-align: right; font-size: 10px; letter-spacing: 0; color: var(--brass-hi); }
   .meter { width: 130px; display: flex; flex-direction: column; gap: 3px; padding: 4px; border-radius: 3px; background: var(--oled-bg); border: 1px solid rgba(197,155,67,0.45); }
   .meter div { height: 5px; background: rgba(255,255,255,0.08); overflow: hidden; }
@@ -933,13 +957,13 @@ document.addEventListener("DOMContentLoaded", () => {
   // The pictures: assets/layout.json, made by assets/blender/rumination-lab/build_library.py.
   // `part` is where the object is in its square tile, whatever size that was rendered at: left,
   // top, width, height, each 0 to 1. It is the object's size in build_library.py over the 2.2
-  // units a tile shows, less a hair so the soft edge of the render stays out.
+  // units a tile shows, less its bevel, so the soft edge of the render stays out.
   const STRIPS = {
-    knob:   { file: "knob_brass_large_strip.png",     frames: 64, part: [0.1509, 0.1509, 0.6982, 0.6982], round: true },
-    button: { file: "btn_pill_amber_strip.png",       frames: 2,  part: [0.1986, 0.3873, 0.6027, 0.2255] },
-    toggle: { file: "switch_toggle_chrome_strip.png", frames: 2,  part: [0.3509, 0.3509, 0.2982, 0.2982], round: true },
-    led:    { file: "led_amber_strip.png",            frames: 2,  part: [0.3782, 0.3782, 0.2436, 0.2436], round: true },
-    fader:  { file: "fader_cap_bakelite_strip.png",   frames: 1,  part: [0.2895, 0.4282, 0.4209, 0.1436] }
+    knob:   { file: "knob_brass_large_strip.png",     frames: 64, part: [0.1591, 0.1591, 0.6818, 0.6818], round: true },
+    button: { file: "btn_pill_amber_strip.png",       frames: 2,  part: [0.2041, 0.3927, 0.5918, 0.2145] },
+    toggle: { file: "switch_toggle_chrome_strip.png", frames: 2,  part: [0.3555, 0.3555, 0.2891, 0.2891], round: true },
+    led:    { file: "led_amber_strip.png",            frames: 2,  part: [0.3827, 0.3827, 0.2345, 0.2345], round: true },
+    fader:  { file: "fader_cap_bakelite_strip.png",   frames: 1,  part: [0.2959, 0.4345, 0.4082, 0.1309] }
   };
 
   // Puts a strip in `el`: an <img> in a box that shows one frame. `height` is in pixels; the
