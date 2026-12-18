@@ -12,7 +12,8 @@ in every capsule, all in namespace `capsule`: its parameter lists (`Parameters.h
 (`midi-map.json`), its page or its controls, with its images and fonts (`ui/`), and its own tests (`tests/`). Everything else
 in `source/` is the framework. `CAPSULE_DIR` in CMakeLists.txt picks the capsule: it is on the
 include path, so the framework includes `<Capsule.h>` and `<Parameters.h>` by name, and CMake
-builds only that capsule's sources, `ui/` folder, map and tests. There is one capsule, `example`.
+builds only that capsule's sources, `ui/` folder, map and tests. The capsules are `example` and
+`four-head-looper` (built here).
 
 ## Signal path
 
@@ -24,7 +25,7 @@ Stereo out; the input is mono or stereo. In `PluginProcessor::processBlock`:
    (`OutputGain.h` in the capsule): -60 to 0 dB, ramped over 20 ms to each new value, linear in
    amplitude. At its default (0 dB) the plugin passes audio through unchanged.
 
-No latency, no tail. Bypassed (`processBlockBypassed`), MIDI is still applied and a mono input
+No latency. The tail is none unless the capsule has `tailSeconds`. Bypassed (`processBlockBypassed`), MIDI is still applied and a mono input
 is still copied to both sides; the capsule's `process` is not called. (The example's gain, on
 re-enable, ramps from the last gain it rendered.)
 
@@ -41,7 +42,16 @@ state validation and the values it hands the capsule's `read` from those lists, 
 `getStateInformation` saves the parameter tree (root tag `PluginState`, `schemaVersion` 1)
 plus the learned MIDI mappings. `setStateInformation` rejects the whole state, keeping the
 current values, if the tag or schema version differs, a parameter appears twice, or a value
-is not a finite number in range. Unknown parameter ids are dropped.
+is not a finite number in range. Unknown parameter ids are dropped. Controls in the capsule's
+optional `notSaved` list (a record button, triggers) are neither saved nor loaded.
+
+## Four Head Looper
+
+`Capsule::process`: Input (-24 to +24 dB), then the meter's peaks, then the loop, then In/Buf
+between the input and the loop. `Looper.h` has the loop (mono, up to 300 s, allocated in
+`prepare`, kept when the rate doesn't change) and its four heads; its opening comment says how
+REC, overdub, Clear, Loop and Trig behave. REV, DLY, SLIP, the Lorenz modulation, the capacitors
+and the Mark buttons are parameters with no DSP behind them yet. The loop's audio is not saved.
 
 ## MIDI
 
@@ -93,6 +103,15 @@ frame waits for the page's `pluginFrameHandled`. MIDI learn is native functions 
 `midiCancelLearn`, `midiForget`, `midiForgetAll`, `midiState`) called from `midi.js`. The
 framework's page is drawn at the capsule's size (`capsule::editorWidth` and `editorHeight` in `Capsule.h`; 360 x 280
 for the example), the window opens at that size, and it scales and resizes at that aspect ratio.
+
+### Live values
+
+A capsule can show more than its controls (meters, a waveform, playheads) by having
+`live (out)` in its `Capsule`: it calls `out (name, span of floats)` for each list, on the
+message thread, reading atomics its `process` writes. `WebParameterSync` asks for them with
+each frame (30 a second), and `PluginEditor::sendLive` sends the lists that changed, rounded to
+4 decimals. The page gets them with `plugin.onLive((values, changed) => ...)`. Nothing is sent
+until the page asks, and everything is sent again after a frame the page never answered.
 
 ## Typed values
 

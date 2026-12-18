@@ -8,6 +8,10 @@ The starter's releases: each heading is a tag, `starter-<version>`, on the merge
 - UI: a capsule can supply its own whole page, `ui/index.html`, with images and fonts in any
   folders. `plugin.js` links its controls to the parameters (`window.plugin.link`), and the same
   file still opens in a browser as a mock-up. Capsules with only `ui/capsule.js` work as before.
+- UI: a capsule can send its page live values (meters, waveforms, playheads): `live()` in its
+  `Capsule`, `window.plugin.onLive` on the page.
+- A capsule can give its tail (`tailSeconds`) and list controls a project doesn't save
+  (`notSaved`).
 - UI: right-clicking a control opens the MIDI menu without also moving it.
 
 ## 0.2.0

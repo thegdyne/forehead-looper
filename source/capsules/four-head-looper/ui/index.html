@@ -449,7 +449,31 @@
 
   /* In the plugin: the host brings the audio and MIDI, so the mock-up's own bar and switch go. */
   .in-plugin .utility-bar, .in-plugin .midi-notice { display: none; }
-  .in-plugin .audio-btn { visibility: hidden; }
+  .in-plugin .audio-btn { display: none; }
+  /* ...and the input's level and meter take the switch's place. */
+  .input-strip { display: none; }
+  .in-plugin .input-strip {
+    justify-self: end; display: flex; align-items: center; gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums;
+  }
+  .input-level { position: relative; display: flex; align-items: center; gap: 6px; cursor: ns-resize; font-size: 9px; letter-spacing: 0.12em; }
+  .input-dial {
+    width: 24px; height: 24px; border-radius: 50%; position: relative;
+    background: conic-gradient(from 120deg, #6e521b, #f5e2a3, #b99038, #574013, #f0da96, #7a5c1f, #6e521b);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.75), inset 0 1px 1px rgba(255,255,255,0.5);
+  }
+  .input-dial i { position: absolute; inset: 0; }
+  .input-dial i::before { content: ""; position: absolute; left: 50%; top: 2px; width: 2px; height: 8px; transform: translateX(-50%); background: #140f05; }
+  .input-db { width: 50px; text-align: right; font-size: 10px; letter-spacing: 0; color: var(--brass-hi); }
+  .meter { width: 130px; display: flex; flex-direction: column; gap: 3px; padding: 4px; border-radius: 3px; background: var(--oled-bg); border: 1px solid rgba(197,155,67,0.45); }
+  .meter div { height: 5px; background: rgba(255,255,255,0.08); overflow: hidden; }
+  .meter i {
+    display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0);
+    background: var(--cyan);
+  }
+  .meter i.hot { background: var(--amber); }
+  .clip-light { font-size: 8px; padding: 2px 5px; border-radius: 3px; background: #202822; color: var(--cream-dim); border: 1px solid rgba(0,0,0,0.7); }
+  .clip-light.on { background: #ff3b30; color: #fff; box-shadow: 0 0 8px #ff3b30; }
   .lorenz-speed-box, .cap-mix-box { position: relative; }
 </style>
 </head>
@@ -480,6 +504,13 @@
         <div class="subbrand">Peculiar Instruments — Single-Pane Instrument v25</div>
         <div class="nameplate">Four Head Looper</div>
         <button class="audio-btn" id="audioToggle">Audio: Off</button>
+        <div class="input-strip">
+          <div class="input-level" id="inputLevel" data-param="input_level" title="Input level. Drag up or down, double-click to reset">
+            <span>INPUT</span><div class="input-dial"><i></i></div><span class="input-db"></span>
+          </div>
+          <div class="meter" id="inputMeter" title="Input signal, left and right, -60 to 0 dB"><div><i></i></div><div><i></i></div></div>
+          <span class="clip-light" id="clipLight" title="The input reached 0 dB">CLIP</span>
+        </div>
       </div>
 
       <div class="oled-bezel">
@@ -580,7 +611,10 @@
           <div class="hairline"></div>
           <div class="section-label">
             <span>Buffer Transport &amp; Triggers (B5-B8)</span>
-            <span>Stage: <span id="stageBadge" style="color:var(--amber);">LIVE</span></span>
+            <span style="display:flex;align-items:center;gap:8px;">
+              <button class="mod-reset-btn" id="btnClear" data-param="clear_loop" style="position:relative;" title="Empty the loop">Clear</button>
+              <span>Stage: <span id="stageBadge" style="color:var(--amber);display:inline-block;min-width:140px;font-variant-numeric:tabular-nums;">LIVE</span></span>
+            </span>
           </div>
           <div class="btn-row" id="loopBtnRowTop"></div>
           <div class="btn-row" id="loopBtnRowBot"></div>
@@ -615,6 +649,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let sampleRate = 44100;
   let monoSamples = new Float32Array(0);
   let recordedSec = 0;
+  let loopState = 0;   // in the plugin: empty, recording, playing, overdubbing
 
   const anchors = [0.0, 0.25, 0.52, 0.78];
   const phases = [0.0, 0.25, 0.52, 0.78];
@@ -751,7 +786,11 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "rev_type", name: "Type", slot: "det", type: "stepped", labels: REV_TYPES, min: 0, max: 6, def: 3, unit: "", kind: "choice", cc: 106 },
 
     // Master Dry/Wet Crossfader F9
-    { id: "mix", name: "In/Buf", slot: "f9", type: "float", min: 0.0, max: 1.0, def: 1.0, unit: "%", kind: "continuous", cc: 107 }
+    { id: "mix", name: "In/Buf", slot: "f9", type: "float", min: 0.0, max: 1.0, def: 1.0, unit: "%", kind: "continuous", cc: 107 },
+
+    // Input level (shown in the plugin) and Clear: no CC until one is learned
+    { id: "input_level", name: "Input", slot: "in", type: "float", min: -24, max: 24, def: 0, unit: "dB", kind: "continuous", cc: null },
+    { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null }
   ];
 
   const paramMap = new Map();
@@ -1000,6 +1039,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getModulatedParam(id) {
     const base = paramMap.get(id).getScaledValue();
+    if (plugin) return base;   // the plugin has no modulation yet: show what is heard
     const def = paramMap.get(id).def;
     const att = modAtt.get(id) || 0;
     const src = qVals[HARDWIRED_SOURCE[id] ?? 0];
@@ -1013,6 +1053,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function getHeadPan(h) {
+    if (plugin) return 0;
     const id = `head${h + 1}_pan`;
     const att = modAtt.get(id) || 0;
     const src = qVals[HARDWIRED_SOURCE[id]];
@@ -1693,6 +1734,33 @@ document.addEventListener("DOMContentLoaded", () => {
   typeState.valueChangedEvent.addListener(updateModeReadout);
   updateModeReadout();
 
+  // Clear: empties the loop
+  const clearState = paramMap.get("clear_loop"), btnClear = document.getElementById("btnClear");
+  clearState.valueChangedEvent.addListener(v => btnClear.classList.toggle("fired", v > 0.5));
+  btnClear.onclick = () => {
+    clearState.setNormalisedValue(1);
+    setTimeout(() => clearState.setNormalisedValue(0), 140);
+    if (!plugin) { recordedSec = 0; recWriteIdx = 0; monoSamples.fill(0); computePeaks(); updateBufStatus(); }
+  };
+
+  // Input level
+  {
+    const el = document.getElementById("inputLevel"), s = paramMap.get("input_level");
+    const paint = () => {
+      el.querySelector("i").style.transform = `rotate(${(-135 + s.getNormalisedValue() * 270).toFixed(1)}deg)`;
+      el.querySelector(".input-db").textContent = formatVal(s.def, s.getScaledValue());
+    };
+    paint();
+    s.valueChangedEvent.addListener(paint);
+    el.addEventListener("dblclick", () => resetParam("input_level"));
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault(); const sy = e.clientY, sn = s.getNormalisedValue();
+      const mv = ev => s.setNormalisedValue(sn + (sy - ev.clientY) / (ev.shiftKey ? 2400 : 320));
+      const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
+      window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
+    });
+  }
+
   // Crossfader F9
   const xfWrap = document.getElementById("xfWrap"), xfState = paramMap.get("mix"), xfReadout = document.getElementById("xfReadout");
   xfWrap.innerHTML = `<div class="xfader-track"><div class="xfader-cap"></div></div><span class="cc-badge" style="top:-12px;right:0;">CC 107</span>`;
@@ -1838,13 +1906,13 @@ document.addEventListener("DOMContentLoaded", () => {
       for (let i = 0; i < wavePeaks.length; i++) { const ph = wavePeaks[i] * (H * 0.42); ctx.fillRect(i * bw, H / 2 - ph, Math.max(1, bw - 1), ph * 2); }
     } else {
       ctx.fillStyle = "rgba(242,232,204,0.35)"; ctx.font = "13px ui-monospace, monospace"; ctx.textAlign = "center";
-      ctx.fillText("FOUR HEAD LOOPER v25  |  LOAD AUDIO OR HIT REC", W / 2, H / 2 + 4);
+      ctx.fillText(plugin ? "EMPTY  |  PRESS REC TO RECORD THE INPUT" : "FOUR HEAD LOOPER v25  |  LOAD AUDIO OR HIT REC", W / 2, H / 2 + 4);
     }
     for (let h = 0; h < 4; h++) {
       const wb = getBaseHeadWindow(h);
       const w = getHeadWindow(h), col = HEAD_COLORS[h];
       const bLvl = burstLevel[h];
-      const isModded = (modAtt.get(`head${h+1}_pos`) !== 0) || (modAtt.get(`head${h+1}_size`) !== 0) || (bLvl > 0.005);
+      const isModded = !plugin && (modAtt.get(`head${h+1}_pos`) !== 0) || (modAtt.get(`head${h+1}_size`) !== 0) || (bLvl > 0.005);
       const bx1 = wb.start * W, bx2 = wb.end * W;
       const x1 = w.start * W, x2 = w.end * W, yb = 8 + h * 32;
       if (isModded) {
@@ -1883,7 +1951,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const pTxt = (semi > 0 ? "+" : "") + semi + "st";
       document.getElementById(`hudSize${h}`).textContent = (si.rev ? "R " : "F ") + formatSamples(w.len) + " " + pTxt;
     }
-    stageBadge.textContent = paramMap.get("rev_freeze").getNormalisedValue() > 0.5 ? (preMode === "rev" ? "FROZEN" : "HOLD") : "LIVE";
+    if (plugin) stageBadge.textContent = ["EMPTY", "RECORDING", "PLAYING", "OVERDUBBING"][loopState] + (loopState > 0 ? ` ${recordedSec.toFixed(1)}s` : "");
+    else stageBadge.textContent = paramMap.get("rev_freeze").getNormalisedValue() > 0.5 ? (preMode === "rev" ? "FROZEN" : "HOLD") : "LIVE";
     ctx.globalAlpha = 1;
     requestAnimationFrame(draw);
   }
@@ -2004,6 +2073,35 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     plugin.link("lorenz_speed", slider(speedInput));
     plugin.link("cap_mix", slider(capMixInput));
+
+    // The real loop and input, from the plugin (Capsule.h, live).
+    const bars = [...document.querySelectorAll("#inputMeter i")], clipLight = document.getElementById("clipLight");
+    const level = [0, 0];
+    let clipUntil = 0;
+    plugin.onLive((live, changed) => {
+      if (changed.includes("input")) live.input.forEach((peak, i) => {
+        level[i] = Math.max(level[i], peak);
+        if (peak >= 1) clipUntil = performance.now() + 1500;
+      });
+      loopState = live.state[0];
+      [recordedSec, sampleRate] = live.length;
+      live.heads.forEach((at, h) => { phases[h] = at; headPlaying[h] = live.playing[h] > 0.5; });
+      if (changed.includes("wave")) wavePeaks.set(live.wave);
+    });
+    let last = performance.now();
+    const drawMeter = now => {
+      const fall = Math.pow(10, -(now - last) / 1000 * 30 / 20);   // 30 dB a second
+      last = now;
+      bars.forEach((bar, i) => {
+        const db = level[i] > 0.001 ? 20 * Math.log10(level[i]) : -60;
+        bar.style.transform = `scaleX(${Math.max(0, Math.min(1, (db + 60) / 60)).toFixed(3)})`;
+        bar.classList.toggle("hot", db > -6);
+        level[i] *= fall;
+      });
+      clipLight.classList.toggle("on", now < clipUntil);
+      requestAnimationFrame(drawMeter);
+    };
+    requestAnimationFrame(drawMeter);
   }
 
   document.getElementById("btnDownload").onclick = () => {

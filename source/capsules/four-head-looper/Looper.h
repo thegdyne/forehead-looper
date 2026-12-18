@@ -1,0 +1,411 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstddef>
+#include <memory>
+#include <mutex>
+#include <span>
+#include <vector>
+
+// The loop buffer and its four playback heads. Mono, up to five minutes.
+//
+// REC on with no loop records one; REC off ends it there, and that is the loop: every head whose
+// Loop is on starts. REC on after that overdubs, adding to what is there. At five minutes the
+// loop closes by itself. Clear empties it; with REC still on, a new recording starts at once. So
+// while REC is lit, something is always being recorded.
+//
+// A head plays a window of the loop (Position, Size), forwards or backwards, at its own pitch,
+// round and round (Loop) or once (Trig). Where it goes round, the end is crossfaded with what
+// comes just before the start, so a note on the first beat keeps its attack. For the window that
+// is the whole loop, "just before the start" is the input from just before REC was pressed: the
+// buffer keeps a margin of real audio on both sides of the loop.
+namespace capsule
+{
+class Looper
+{
+public:
+    static constexpr int headCount = 4;
+    static constexpr double maxSeconds = 300.0;
+    static constexpr double minSeconds = 0.1;      // anything shorter is a mis-press: no loop
+    static constexpr double minWindow = 256.0;     // samples, at Size 0
+    static constexpr std::size_t waveBins = 280;
+
+    enum class State { empty, recording, playing, overdubbing };
+
+    struct HeadSettings
+    {
+        float position = 0.0f;   // of the loop: an offset from the head's anchor
+        float size = 1.0f;       // -1 to 1; negative plays backwards
+        float semitones = 0.0f;
+        float volume = 0.85f;
+        bool loop = false;
+        bool trigger = false;
+    };
+    struct Settings
+    {
+        bool record = false;
+        bool clear = false;
+        std::array<HeadSettings, headCount> heads;
+    };
+
+    // Keeps the loop when the sample rate is the same: hosts call this at odd moments.
+    void prepare (double newRate)
+    {
+        if (sameRate (newRate, rate))
+            return;
+        const std::scoped_lock lock (storage);
+        rate = newRate;
+        shownRate.store (rate, std::memory_order_relaxed);
+        margin = static_cast<int> (0.04 * rate);
+        maxLength = static_cast<int> (maxSeconds * rate);
+        fadeSamples = std::max (1, static_cast<int> (0.008 * rate));
+        startFade = std::max (1, static_cast<int> (0.001 * rate));
+        dubStep = static_cast<float> (1.0 / (0.005 * rate));
+        glide = static_cast<float> (1.0 - std::exp (-1.0 / (0.01 * rate)));
+        buffer.assign (static_cast<std::size_t> (maxLength + 2 * margin), 0.0f);
+        before.assign (static_cast<std::size_t> (margin), 0.0f);
+        peakCount = static_cast<std::size_t> (maxLength / peakSamples + 1);
+        peaks = std::make_unique<std::atomic<float>[]> (peakCount);
+        beforeIndex = 0;
+        empty();
+    }
+
+    // The controls, once per block, before its samples.
+    void update (const Settings& now) noexcept
+    {
+        for (std::size_t h = 0; h < heads.size(); ++h)
+            setWindow (h, now.heads[h]);
+
+        if (now.clear && !was.clear)
+        {
+            empty();
+            if (now.record)
+                startRecording();
+        }
+        if (now.record && !was.record)
+        {
+            if (length == 0)
+            {
+                if (!recording)
+                    startRecording();
+            }
+            else if (heads[0].active)
+                // What is played now goes where head 1 is, so it lands on what is being heard.
+                writeAt = wrap (static_cast<int> (std::lround (heads[0].at)));
+        }
+        else if (!now.record && recording)
+            finishRecording (now);
+
+        if (length > 0)
+            for (std::size_t h = 0; h < heads.size(); ++h)
+            {
+                const auto& n = now.heads[h];
+                const auto& w = was.heads[h];
+                if ((n.trigger && !w.trigger) || (n.loop && !w.loop))
+                    start (heads[h]);
+            }
+        was = now;
+        shown.store (static_cast<int> (recording        ? State::recording
+                                           : length == 0 ? State::empty
+                                           : now.record  ? State::overdubbing
+                                                         : State::playing),
+                     std::memory_order_relaxed);
+    }
+
+    // One sample in, the sum of the heads out.
+    float process (float in) noexcept
+    {
+        float out = 0.0f;
+        if (length > 0)
+            for (auto& head : heads)
+                out += render (head);
+        write (in);
+        before[static_cast<std::size_t> (beforeIndex)] = in;
+        if (++beforeIndex == margin)
+            beforeIndex = 0;
+        return out;
+    }
+
+    // After a block's samples: what the page draws.
+    void publish() noexcept
+    {
+        const auto total = recording ? recorded : length;
+        shownLength.store (total, std::memory_order_relaxed);
+        for (std::size_t h = 0; h < heads.size(); ++h)
+        {
+            const auto at = length > 0 ? std::clamp (heads[h].at / length, 0.0, 1.0) : 0.0;
+            shownAt[h].store (static_cast<float> (at), std::memory_order_relaxed);
+            shownOn[h].store (length > 0 && heads[h].active, std::memory_order_relaxed);
+        }
+    }
+
+    //==============================================================================
+    // For the page, from the message thread.
+    State state() const noexcept { return static_cast<State> (shown.load (std::memory_order_relaxed)); }
+    double sampleRate() const noexcept { return shownRate.load (std::memory_order_relaxed); }
+    double seconds() const noexcept { return shownLength.load (std::memory_order_relaxed) / sampleRate(); }
+    float headAt (std::size_t h) const noexcept { return shownAt[h].load (std::memory_order_relaxed); }
+    bool headOn (std::size_t h) const noexcept { return shownOn[h].load (std::memory_order_relaxed); }
+
+    // The loop's peaks, over its whole length. Only when they have changed since the last call.
+    bool takeWave (std::span<float, waveBins> out)
+    {
+        const auto revision = waveRevision.load (std::memory_order_acquire);
+        if (revision == waveTaken)
+            return false;
+        waveTaken = revision;
+        const std::scoped_lock lock (storage);
+        std::ranges::fill (out, 0.0f);
+        const auto total = static_cast<std::size_t> (shownLength.load (std::memory_order_relaxed));
+        const auto chunks = std::min (peakCount, (total + peakSamples - 1) / peakSamples);
+        for (std::size_t bin = 0; bin < out.size() && chunks > 0; ++bin)
+        {
+            const auto first = bin * chunks / out.size();
+            const auto last = std::max (first + 1, (bin + 1) * chunks / out.size());
+            for (auto i = first; i < last; ++i)
+                out[bin] = std::max (out[bin], peaks[i].load (std::memory_order_relaxed));
+        }
+        return true;
+    }
+
+private:
+    static constexpr int peakSamples = 128;
+
+    struct Head
+    {
+        bool active = false;
+        double at = 0.0;          // where it is reading, in samples from the loop's start
+        double start = 0.0, end = 0.0;
+        double step = 1.0;        // samples per sample, negative backwards
+        int fade = 1;             // samples a crossfade takes with this window and pitch
+        float target = 0.0f, gain = 0.0f;
+        bool loops = false;
+        // The place it is fading away from.
+        bool leaving = false;
+        double leavingAt = 0.0;
+        int fadeLeft = 0, fadeLength = 1;
+    };
+
+    static bool sameRate (double a, double b) noexcept { return std::abs (a - b) < 1e-6; }
+    int wrap (int i) const noexcept { return ((i % length) + length) % length; }
+
+    void empty() noexcept
+    {
+        recording = false;
+        length = recorded = writeAt = afterLeft = 0;
+        dub = 0.0f;
+        for (auto& head : heads)
+        {
+            head.active = head.leaving = false;
+            head.fadeLeft = 0;
+        }
+        shownLength.store (0, std::memory_order_relaxed);
+        waveRevision.fetch_add (1, std::memory_order_release);
+    }
+
+    void startRecording() noexcept
+    {
+        // The margin before the loop: the input just before now.
+        for (int i = 0; i < margin; ++i)
+            buffer[static_cast<std::size_t> (i)] = before[static_cast<std::size_t> ((beforeIndex + i) % margin)];
+        recorded = 0;
+        recording = true;
+    }
+
+    void finishRecording (const Settings& now) noexcept
+    {
+        recording = false;
+        if (recorded < static_cast<int> (minSeconds * rate))
+        {
+            empty();
+            return;
+        }
+        length = recorded;
+        writeAt = 0;
+        // The margin after the loop: the input from here on fills it (write).
+        std::fill_n (buffer.begin() + margin + length, margin, 0.0f);
+        afterLeft = margin;
+        waveRevision.fetch_add (1, std::memory_order_release);
+        for (std::size_t h = 0; h < heads.size(); ++h)
+        {
+            setWindow (h, now.heads[h]);
+            heads[h].gain = heads[h].target;
+            if (now.heads[h].loop)
+                start (heads[h]);
+        }
+    }
+
+    void setWindow (std::size_t h, const HeadSettings& s) noexcept
+    {
+        auto& head = heads[h];
+        head.target = s.volume;
+        head.loops = s.loop;
+        if (length == 0)
+            return;
+        static constexpr std::array anchors { 0.0, 0.25, 0.52, 0.78 };
+        // Size is exponential, from 256 samples to the whole loop.
+        const auto total = static_cast<double> (length);
+        const auto smallest = std::min (0.5, minWindow / total);
+        const auto amount = std::min (1.0, std::abs (static_cast<double> (s.size)));
+        const auto size = amount > 0.9999 ? 1.0 : smallest * std::pow (1.0 / smallest, amount);
+        const auto offset = h == 0 ? static_cast<double> (s.position) : anchors[h] + s.position - size * 0.5;
+        head.start = std::clamp (offset, 0.0, 1.0 - size) * total;
+        head.end = head.start + size * total;
+        // A CC has no exact centre: 64 of 127 is a little sharp. Near enough to none is none.
+        const auto semitones = std::abs (s.semitones) < 0.2f ? 0.0 : static_cast<double> (s.semitones);
+        const auto speed = std::pow (2.0, semitones / 12.0);
+        head.step = s.size < 0.0f ? -speed : speed;
+        head.fade = std::clamp (static_cast<int> ((head.end - head.start) / (2.0 * speed)), 1, fadeSamples);
+    }
+
+    void start (Head& head) noexcept
+    {
+        moveTo (head, head.step < 0.0 ? head.end - 1.0 : head.start, true, head.active ? head.fade : startFade);
+    }
+
+    // Crossfades from where the head is (or silence) to `to`, or to silence.
+    static void moveTo (Head& head, double to, bool playing, int fade) noexcept
+    {
+        head.leaving = head.active;
+        head.leavingAt = head.at;
+        head.fadeLength = head.fadeLeft = fade;
+        head.active = playing;
+        head.at = to;
+    }
+
+    float render (Head& head) noexcept
+    {
+        head.gain += (head.target - head.gain) * glide;
+        if (!head.active && head.fadeLeft == 0)
+            return 0.0f;
+
+        if (head.active && head.fadeLeft == 0)
+            turn (head);
+
+        const auto in = head.fadeLeft > 0 ? 1.0f - static_cast<float> (head.fadeLeft) / static_cast<float> (head.fadeLength) : 1.0f;
+        float out = 0.0f;
+        if (head.active)
+        {
+            out += read (head.at) * in;
+            head.at += head.step;
+        }
+        if (head.fadeLeft > 0)
+        {
+            if (head.leaving)
+            {
+                out += read (head.leavingAt) * (1.0f - in);
+                head.leavingAt += head.step;
+            }
+            --head.fadeLeft;
+        }
+        return out * head.gain;
+    }
+
+    // Goes round, or stops, as the head comes within a crossfade of the window's edge. Moving
+    // the window (Position, Size) can also leave the head outside it: then it goes to the start.
+    void turn (Head& head) noexcept
+    {
+        const auto reach = head.fade * std::abs (head.step);
+        const auto size = head.end - head.start;
+        const bool backwards = head.step < 0.0;
+        const bool past = backwards ? head.at <= head.start + reach - 1.0 : head.at >= head.end - reach;
+        const bool outside = backwards ? head.at > head.end + reach : head.at < head.start - reach;
+        if (past && !head.loops)
+            moveTo (head, head.at, false, head.fade);
+        else if (past)
+        {
+            const auto round = head.at + (backwards ? size : -size);
+            const bool lands = round >= head.start - reach - 1.0 && round <= head.end + reach;
+            moveTo (head, lands ? round : backwards ? head.end - 1.0 : head.start, true, head.fade);
+        }
+        else if (outside)
+            moveTo (head, backwards ? head.end - 1.0 : head.start, true, head.fade);
+    }
+
+    // Four-point interpolation; a whole number of samples reads the sample itself.
+    float read (double at) const noexcept
+    {
+        auto i = static_cast<int> (std::floor (at));
+        const auto f = static_cast<float> (at - i);
+        if (i < 1 - margin || i > length + margin - 3)
+            i = wrap (i);   // beyond the margin
+        const auto* p = buffer.data() + margin + i;
+        if (f <= 0.0f)
+            return p[0];
+        const auto a = p[-1], b = p[0], c = p[1], d = p[2];
+        const auto c1 = 0.5f * (c - a);
+        const auto c2 = a - 2.5f * b + 2.0f * c - 0.5f * d;
+        const auto c3 = 0.5f * (d - a) + 1.5f * (b - c);
+        return ((c3 * f + c2) * f + c1) * f + b;
+    }
+
+    void write (float in) noexcept
+    {
+        if (recording)
+        {
+            buffer[static_cast<std::size_t> (margin + recorded)] = in;
+            notePeak (recorded, std::abs (in), recorded % peakSamples == 0);
+            if (++recorded == maxLength)
+                finishRecording (was);
+            return;
+        }
+        if (length == 0)
+            return;
+        if (afterLeft > 0)
+            buffer[static_cast<std::size_t> (margin + length + margin - afterLeft--)] = in;
+
+        // Overdubs fade in and out over 5 ms.
+        dub = std::clamp (dub + (was.record ? dubStep : -dubStep), 0.0f, 1.0f);
+        if (dub > 0.0f)
+        {
+            const auto add = in * dub;
+            auto& sample = buffer[static_cast<std::size_t> (margin + writeAt)];
+            sample += add;
+            notePeak (writeAt, std::abs (sample), false);
+            // The margins are the loop going on past its ends.
+            if (writeAt < margin)
+                buffer[static_cast<std::size_t> (margin + length + writeAt)] += add;
+            if (writeAt >= length - margin)
+                buffer[static_cast<std::size_t> (margin + writeAt - length)] += add;
+        }
+        if (++writeAt == length)
+            writeAt = 0;
+    }
+
+    void notePeak (int at, float value, bool fresh) noexcept
+    {
+        auto& peak = peaks[static_cast<std::size_t> (at / peakSamples)];
+        if (fresh || value > peak.load (std::memory_order_relaxed))
+            peak.store (value, std::memory_order_relaxed);
+        if (at % peakSamples == peakSamples - 1)
+            waveRevision.fetch_add (1, std::memory_order_release);
+    }
+
+    // Audio thread.
+    double rate = 0.0;
+    int margin = 0, maxLength = 0, fadeSamples = 1, startFade = 1;
+    float dubStep = 1.0f, glide = 1.0f, dub = 0.0f;
+    std::vector<float> buffer;   // margin, loop, margin
+    std::vector<float> before;   // the last `margin` samples of input, round and round
+    int beforeIndex = 0;
+    bool recording = false;
+    int recorded = 0, length = 0, writeAt = 0, afterLeft = 0;
+    std::array<Head, headCount> heads;
+    Settings was;
+
+    // For the page. `storage` is held only while prepare() replaces the memory and while the
+    // page reads the peaks, never on the audio thread.
+    std::mutex storage;
+    std::unique_ptr<std::atomic<float>[]> peaks;
+    std::size_t peakCount = 0;
+    std::atomic<unsigned> waveRevision { 0 };
+    unsigned waveTaken = 0;
+    std::atomic<double> shownRate { 48000.0 };
+    std::atomic<int> shown { 0 }, shownLength { 0 };
+    std::array<std::atomic<float>, headCount> shownAt {};
+    std::array<std::atomic<bool>, headCount> shownOn {};
+};
+}

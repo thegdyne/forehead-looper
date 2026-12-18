@@ -67,6 +67,7 @@
     {"id": "mod_head2_pan", "name": "H2 Pan Mod", "kind": "continuous", "cc": null},
     {"id": "mod_head3_pan", "name": "H3 Pan Mod", "kind": "continuous", "cc": null},
     {"id": "mod_head4_pan", "name": "H4 Pan Mod", "kind": "continuous", "cc": null},
+    {"id": "input_level", "name": "Input", "kind": "continuous", "cc": null},
     {"id": "rev_route", "name": "Rev Route", "kind": "choice", "cc": 102, "options": ["Input", "Both", "Loop"], "values": "pedal"},
     {"id": "rev_type", "name": "Rev Type", "kind": "choice", "cc": 106, "options": ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], "values": "pedal"},
     {"id": "dly_sync", "name": "Dly Sync", "kind": "choice", "cc": null, "options": ["Free", "Sync"], "values": "pedal"},
@@ -99,6 +100,7 @@
     {"id": "reset_mods_1", "name": "H1 Reset Mods", "kind": "trigger", "cc": 108, "reaction": "momentary"},
     {"id": "reset_mods_2", "name": "H2 Reset Mods", "kind": "trigger", "cc": 109, "reaction": "momentary"},
     {"id": "reset_mods_3", "name": "H3 Reset Mods", "kind": "trigger", "cc": 110, "reaction": "momentary"},
-    {"id": "reset_mods_4", "name": "H4 Reset Mods", "kind": "trigger", "cc": 111, "reaction": "momentary"}
+    {"id": "reset_mods_4", "name": "H4 Reset Mods", "kind": "trigger", "cc": 111, "reaction": "momentary"},
+    {"id": "clear_loop", "name": "Clear", "kind": "trigger", "cc": null, "reaction": "momentary"}
   ]
 }

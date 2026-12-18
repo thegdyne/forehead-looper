@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <concepts>
 #include <locale>
+#include <span>
 #include <sstream>
 
 namespace
@@ -377,9 +378,56 @@ bool PluginProcessor::isMidiEffect() const
    #endif
 }
 
-double PluginProcessor::getTailLengthSeconds() const
+namespace
 {
-    return 0.0;
+// What a capsule may have besides read, prepare and process:
+//   static constexpr double tailSeconds            how long it sounds after its input stops
+//   static constexpr std::array<const char*> notSaved   controls a project doesn't save
+//   void live (out)                                calls out (name, span of floats) for its page
+template <typename C>
+concept HasTail = requires { { C::tailSeconds } -> std::convertible_to<double>; };
+template <typename C>
+concept HasUnsaved = requires { C::notSaved.begin(); };
+template <typename C>
+concept ShowsLive = requires (C& c) { c.live ([] (const char*, std::span<const float>) {}); };
+
+template <typename C>
+constexpr double tailOf()
+{
+    if constexpr (HasTail<C>)
+        return C::tailSeconds;
+    else
+        return 0.0;
+}
+
+template <typename C>
+bool savedIn (const juce::String& id)
+{
+    if constexpr (HasUnsaved<C>)
+        return std::none_of (C::notSaved.begin(), C::notSaved.end(), [&] (const char* other) { return id == other; });
+    else
+        return juce::ignoreUnused (id), true;
+}
+
+template <typename C>
+void collectLive (C& c, PluginProcessor::LiveValues& values)
+{
+    if constexpr (ShowsLive<C>)
+        c.live ([&] (const char* name, std::span<const float> list) { values.emplace_back (name, std::vector<float> (list.begin(), list.end())); });
+    else
+        juce::ignoreUnused (c, values);
+}
+}
+
+double PluginProcessor::getTailLengthSeconds() const { return tailOf<capsule::Capsule>(); }
+
+bool PluginProcessor::isSaved (const juce::String& id) { return savedIn<capsule::Capsule> (id); }
+
+PluginProcessor::LiveValues PluginProcessor::liveValues()
+{
+    LiveValues list;
+    collectLive (dsp, list);
+    return list;
 }
 
 int PluginProcessor::getNumPrograms()
@@ -472,6 +520,13 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty (schemaKey, schemaVersion, nullptr);
     if (auto xml = state.createXml())
     {
+        for (auto* child = xml->getFirstChildElement(); child != nullptr;)
+        {
+            auto* next = child->getNextElement();
+            if (!isSaved (child->getStringAttribute ("id")))
+                xml->removeChildElement (child, true);
+            child = next;
+        }
         auto* map = xml->createNewChildElement (midiMapTag);
         for (const auto& m : learn.all())
         {
@@ -512,12 +567,13 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         }
         learn.replace (mappings);
 
-        // Drop parameters this build doesn't know, so they aren't saved again.
+        // Drop parameters this build doesn't know, so they aren't saved again, and those a
+        // project doesn't save: they keep their current values.
         for (auto* child = xml->getFirstChildElement(); child != nullptr;)
         {
             auto* next = child->getNextElement();
             const auto id = child->getStringAttribute ("id");
-            if (std::none_of (parameterBounds.begin(), parameterBounds.end(), [&] (const auto& b) { return id == b.id; }))
+            if (!isSaved (id) || std::none_of (parameterBounds.begin(), parameterBounds.end(), [&] (const auto& b) { return id == b.id; }))
                 xml->removeChildElement (child, true);
             child = next;
         }

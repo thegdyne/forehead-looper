@@ -2,7 +2,7 @@
 
 #include "../../params/Params.h"
 
-// Four Head Looper's parameters: every control on the v25 page (ui/index.html) except the tempo
+// Four Head Looper's parameters: every control on the v25 page, Input and Clear (ui/index.html) except the tempo
 // box. The page sends and shows positions (0 to 1), so a percentage is 0 to 100 here and 0 to 1 in
 // the page's own table. F1 to F6, B1 to B3 and Type are one control each on the page and three
 // parameters here, one per mode (REV, DLY, SLIP), so each mode keeps its own settings.
@@ -71,6 +71,7 @@ inline constexpr params::FloatParameter modHead1Pan { "mod_head1_pan", "H1 Pan M
 inline constexpr params::FloatParameter modHead2Pan { "mod_head2_pan", "H2 Pan Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter modHead3Pan { "mod_head3_pan", "H3 Pan Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter modHead4Pan { "mod_head4_pan", "H4 Pan Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter inputLevel { "input_level", "Input", -24.0f, 24.0f, 0.0f, 1.0f, "dB", 1 };
 
 inline constexpr params::SteppedParameter revRoute { "rev_route", "Rev Route", { "Input", "Both", "Loop" }, 3, 1, 1 };
 inline constexpr params::SteppedParameter revType { "rev_type", "Rev Type", { "Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer" }, 7, 3, 1 };
@@ -106,6 +107,7 @@ inline constexpr params::BoolParameter resetMods1 { "reset_mods_1", "H1 Reset Mo
 inline constexpr params::BoolParameter resetMods2 { "reset_mods_2", "H2 Reset Mods", false, 1 };
 inline constexpr params::BoolParameter resetMods3 { "reset_mods_3", "H3 Reset Mods", false, 1 };
 inline constexpr params::BoolParameter resetMods4 { "reset_mods_4", "H4 Reset Mods", false, 1 };
+inline constexpr params::BoolParameter clearLoop { "clear_loop", "Clear", false, 1 };
 
 // Host parameter order: floats, then stepped, then bools.
 inline constexpr std::array floats {
@@ -119,7 +121,7 @@ inline constexpr std::array floats {
     &modF6, &modHead1Pos, &modHead2Pos, &modHead3Pos, &modHead4Pos, &modHead1Size,
     &modHead2Size, &modHead3Size, &modHead4Size, &modHead1Pitch, &modHead2Pitch, &modHead3Pitch,
     &modHead4Pitch, &modHead1Vol, &modHead2Vol, &modHead3Vol, &modHead4Vol, &modHead1Pan,
-    &modHead2Pan, &modHead3Pan, &modHead4Pan,
+    &modHead2Pan, &modHead3Pan, &modHead4Pan, &inputLevel,
 };
 inline constexpr std::array stepped {
     &revRoute, &revType, &dlySync, &dlyDiv, &slipDirection, &slipInterval,
@@ -130,6 +132,6 @@ inline constexpr std::array bools {
     &head1Loop, &head2Loop, &head3Loop, &head4Loop, &recToggle, &markHead2,
     &markHead3, &markHead4, &trigHead1, &trigHead2, &trigHead3, &trigHead4,
     &resetKnobs1, &resetKnobs2, &resetKnobs3, &resetKnobs4, &resetMods1, &resetMods2,
-    &resetMods3, &resetMods4,
+    &resetMods3, &resetMods4, &clearLoop,
 };
 }
