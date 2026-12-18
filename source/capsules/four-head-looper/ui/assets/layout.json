@@ -1,0 +1,40 @@
+{
+  "theme": "rumination-lab-cabin",
+  "canvas": {
+    "width": 960,
+    "height": 480
+  },
+  "faceplate": "faceplate.png",
+  "strips": {
+    "knob_brass_large": {
+      "file": "knob_brass_large_strip.png",
+      "type": "knob",
+      "frames": 64,
+      "tile": 128
+    },
+    "btn_pill_amber": {
+      "file": "btn_pill_amber_strip.png",
+      "type": "button",
+      "frames": 2,
+      "tile": 128
+    },
+    "switch_toggle_chrome": {
+      "file": "switch_toggle_chrome_strip.png",
+      "type": "switch",
+      "frames": 2,
+      "tile": 128
+    },
+    "led_amber": {
+      "file": "led_amber_strip.png",
+      "type": "led",
+      "frames": 2,
+      "tile": 128
+    },
+    "fader_cap_bakelite": {
+      "file": "fader_cap_bakelite_strip.png",
+      "type": "fader_cap",
+      "frames": 1,
+      "tile": 128
+    }
+  }
+}

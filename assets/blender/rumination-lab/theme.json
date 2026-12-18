@@ -1,0 +1,22 @@
+{
+  "name": "rumination-lab-cabin",
+  "render": {
+    "engine": "CYCLES",
+    "samples": 128,
+    "denoise": true,
+    "film_transparent": true,
+    "view_transform": "AgX",
+    "faceplate_scale": 2
+  },
+  "palette": {
+    "walnut_cheek": [0.165, 0.086, 0.043, 1.0],
+    "enamel_green": [0.098, 0.208, 0.149, 1.0],
+    "cream_serif": [0.949, 0.910, 0.800, 1.0],
+    "brass_aged": [0.760, 0.600, 0.280, 1.0],
+    "bakelite_dark": [0.060, 0.055, 0.052, 1.0],
+    "gunmetal_skirt": [0.240, 0.250, 0.270, 1.0],
+    "amber_glow": [1.000, 0.710, 0.227, 1.0],
+    "cyan_glow": [0.361, 0.882, 1.000, 1.0],
+    "coral_glow": [1.000, 0.353, 0.235, 1.0]
+  }
+}
