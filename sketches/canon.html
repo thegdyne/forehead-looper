@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <html lang="en">
 <!--
-  CANON (working title), a Rumination Lab sketch: a looper played by speaking. It splits a live
-  voice into phrases at the silences and answers with one of them. Use headphones first.
+  CANON (working title), a Rumination Lab sketch: a looper played by speaking. It takes turns.
+  It gathers phrases, split at the silences, until it has enough; then it answers with that many of
+  them, recording nothing until they are used up.
   The sections are those of sketch.html, whose opening comment is the guide to the parts.
 -->
 <head>
@@ -30,15 +31,15 @@
   <div class="plate"><div class="controls big" id="performRow"></div></div>
 
   <div class="panel-row">
-    <div class="plate" style="flex: 1.15;">
+    <div class="plate" style="flex: 0.62;">
       <div class="section-label"><span>Listening and answering</span></div>
       <div class="controls faders" id="faderRow"></div>
     </div>
     <div class="well" style="justify-content: space-between;">
+      <div class="section-label"><span>Phrases to gather before it answers</span></div><div id="gather"></div>
+      <div class="section-label"><span>The answers come</span></div><div id="answers"></div>
       <div class="section-label"><span>Transform</span></div><div id="transform"></div>
       <div class="section-label" style="display: flex; align-items: center; gap: 14px; margin: 0;"><span>Guttural grit</span><div id="gritRow" style="flex: 1; display: flex;"></div></div>
-      <div class="section-label"><span>When he speaks over a reply</span></div><div id="overlap"></div>
-      <div class="section-label"><span>In a long silence</span></div><div id="silence"></div>
       <div class="controls" id="dryRow"></div>
     </div>
   </div>
@@ -50,10 +51,7 @@
 const c = Lab.controls([
   { id: "sensitivity", name: "Sensitivity", min: -60, max: -10, def: -35, unit: "dB", cc: 112 },
   { id: "gap",         name: "Gap",         min: 0.1, max: 4,   def: 1.2, unit: "s",  cc: 113, skew: 0.5 },
-  { id: "chance",      name: "How Often",   min: 0,   max: 1,   def: 1,   unit: "%",  cc: 114 },
-  { id: "memory",      name: "Random",      min: 0,   max: 1,   def: 1,   unit: "%",  cc: 115 },
   { id: "level",       name: "Level",       min: -60, max: 6,   def: -6,  unit: "dB", cc: 116 },
-  { id: "guard",       name: "Guard",       min: 0,   max: 24,  def: 9,   unit: "dB", cc: 90 },
   { id: "grit",        name: "Grit",        min: 0,   max: 1,   def: 0.3, unit: "%",  cc: 28 },
   { id: "answer",      name: "Answer Now",  kind: "trigger", cc: 103 },
   { id: "hold",        name: "Hold Phrase", kind: "toggle",  cc: 105 },
@@ -62,8 +60,9 @@ const c = Lab.controls([
   { id: "remove",      name: "Remove",      min: 0,   max: 1e6, def: 0 },   // the number of a phrase to delete
   { id: "dry",         name: "Dry",         kind: "toggle",  def: 1, cc: 106 },
   { id: "transform",   name: "Transform",   labels: ["Clean", "Octave Down", "Reverse", "Telephone", "Guttural"], def: 0, cc: 77 },
-  { id: "overlap",     name: "Overlap",     labels: ["Yield", "Duck", "Talk Over"], def: 0, cc: 75 },
-  { id: "silence",     name: "Silence",     labels: ["Once", "Walk"], def: 0, cc: 33 }
+  { id: "gather",      name: "Gather",      labels: ["1", "2", "3", "4", "5", "6", "7", "8"], def: 3, cc: 75 },
+  { id: "answers",     name: "Answers",     labels: ["One after another", "One each time he pauses"], def: 0, cc: 33 },
+  { id: "random",      name: "Random",      kind: "toggle",  def: 1, cc: 115 }
 ]);
 </script>
 
@@ -71,9 +70,10 @@ const c = Lab.controls([
 <script>
 const put = (id, part) => { document.getElementById(id).appendChild(part.el); return part; };
 for (const id of ["answer", "hold", "shut_up"]) put("performRow", Lab.button(c[id]));
-for (const id of ["sensitivity", "gap", "chance", "memory", "level", "guard"]) put("faderRow", Lab.fader(c[id]));
-for (const id of ["transform", "overlap", "silence"]) put(id, Lab.choice(c[id]));
+for (const id of ["sensitivity", "gap", "level"]) put("faderRow", Lab.fader(c[id]));
+for (const id of ["gather", "answers", "transform"]) put(id, Lab.choice(c[id]));
 Lab.crossfader(document.getElementById("gritRow"), c.grit);
+put("dryRow", Lab.button(c.random));
 put("dryRow", Lab.button(c.dry));
 put("dryRow", Lab.button(c.clear));
 c.clear.valueChangedEvent.addListener(() => { if (c.clear.isOn()) c.hold.setNormalisedValue(0); });
@@ -81,28 +81,26 @@ const hitMeter = Lab.meter(document.getElementById("meter"), 2);
 Lab.fit(document.getElementById("panel"), 40, 100);
 
 const screen = document.getElementById("screen"), ctx = screen.getContext("2d");
-const STATES = ["LISTENING", "CAPTURING", "WAITING", "REPLYING"], COLOURS = ["#b9a87f", "#6fcfe6", "#ffb53a", "#ff7a4c"];
-let view = { running: false, state: 0, speaking: false, db: -70, threshold: -35, gap: 0, lanes: [] };
+const STATES = ["LISTENING", "RECORDING", "PAUSE", "ANSWERING"], COLOURS = ["#b9a87f", "#6fcfe6", "#ffb53a", "#ff7a4c"];
+let view = { running: false, state: 0, speaking: false, db: -70, threshold: -35, gap: 0, done: 0, total: 4, lanes: [] };
 const text = (words, x, y, size, colour, weight = 500, align = "left") => {
   ctx.font = `${weight} ${size}px "Avenir Next", "Gill Sans", Carlito, sans-serif`;
   ctx.textAlign = align; ctx.fillStyle = colour; ctx.fillText(words, x, y);
 };
 // What is going on, and what it is waiting for, in words.
 function saying() {
-  const wait = c.gap.getScaledValue(), left = Math.max(0, view.left ?? 0).toFixed(1);
+  const left = Math.max(0, view.left).toFixed(1), each = c.answers.getScaledValue() >= 0.5;
   if (!view.running) return "Press Test voice, Audio file or Mic to start";
   if (view.state === 3) {
     const lane = view.lanes.findIndex(l => l.playing) + 1;
-    return `Playing back ${lane ? "phrase " + lane : "a phrase"}${view.speaking ? ", and hearing a voice" : ""}`;
+    if (lane) return `Playing phrase ${lane}. Not recording`;
+    if (view.done >= view.total) return "That was the last one. Listening again";
+    if (!each) return `Next answer in ${left} s. Not recording`;
+    return view.gap > 0 ? `Heard a pause. Answers in ${left} s` : "Next answer when he speaks, then pauses. Not recording";
   }
-  if (view.state === 2) {
-    if (view.walking) return `Next older phrase in ${left} s`;
-    if (view.mute) return "Shut Up was pressed: keeping this, not answering";
-    return c.chance.getScaledValue() <= 0 ? `Heard a pause. Keeps this in ${left} s, How Often is at 0` : `Heard a pause. ${c.chance.getScaledValue() < 0.995 ? "May answer" : "Answers"} in ${left} s`;
-  }
-  if (view.state === 1) return view.taking > 12 ? "Still hearing sound. If nobody is talking, raise Sensitivity" : `Recording. Answers after ${wait.toFixed(1)} s of quiet`;
-  if (view.note) return view.note;
-  return view.lanes.length ? "Waiting for a voice to pass the red line" : "Speak: the VOICE bar has to pass the red line";
+  if (view.state === 2) return `Heard a pause. ${view.done + 1 < view.total ? "Keeps this phrase" : "Starts answering"} in ${left} s`;
+  if (view.state === 1) return view.taking > 12 ? "Still hearing sound. If nobody is talking, raise Sensitivity" : `Recording phrase ${view.done + 1} of ${view.total}, until he pauses`;
+  return view.note || "Waiting for a voice to pass the red line";
 }
 
 // The lane whose cross is under the mouse, if any.
@@ -128,13 +126,14 @@ function draw() {
 
   // What it is doing, to be read from across a stage.
   text(STATES[view.state], 50, 160, 124, colour, 700);
+  text(`${view.done}/${view.total}`, 950, 160, 124, colour, 700, "right");
   text(saying(), 54, 222, 36, "#f2e8cc");
 
   // The silence filling up to an answer.
   ctx.fillStyle = "#26231b"; ctx.fillRect(50, 262, 900, 84);
   ctx.fillStyle = "#ffb53a"; ctx.fillRect(50, 262, 900 * Math.min(1, view.gap), 84);
   text("SILENCE", 50, 390, 30, "#b9a87f");
-  text("ANSWERS", 950, 390, 30, "#b9a87f", 500, "right");
+  text(view.state === 3 ? "ANSWERS" : "KEEPS IT", 950, 390, 30, "#b9a87f", 500, "right");
 
   // The level he is heard at, -70 to 0 dB, and the line he has to pass.
   const across = db => 50 + 900 * Math.max(0, Math.min(1, (db + 70) / 70));
@@ -144,7 +143,7 @@ function draw() {
   text("VOICE", 50, 590, 30, "#b9a87f");
   text(`${Math.round(view.threshold)} dB`, across(view.threshold), 590, 30, "#ff5a3c", 500, "center");
 
-  // The phrases, newest first. Fainter ones are less likely to be picked.
+  // The phrases, newest first. Bright: gathered this time round, or still to be played.
   const left = 1050, wide = W - left - 50, tall = (H - 40) / 8;
   for (let i = 0; i < 8; i++) {
     const lane = view.lanes[i], y = 20 + i * tall, middle = y + tall / 2;
@@ -179,14 +178,15 @@ document.querySelector('.sketch-bar [data-do="mic"]').addEventListener("click", 
 
 <!-- ===== SOUND ===== -->
 <script type="text/sound" id="sound">
-// Two machines share the phrases: one listens and stores, the other replies. The listening never stops.
+// It takes turns: it gathers phrases, then answers with as many, and records nothing meanwhile. It never
+// listens while it is sounding, so it can't hear itself.
 const SLOTS = 9, REMEMBERED = 8;                       // one slot more than it remembers, to record into
 const LONGEST = 20, LEAD_IN = 0.15, TAIL = 0.1, SHORTEST = 0.3;   // seconds
 const ROOM = LONGEST + 5;                              // a slot also holds the longest Gap that follows a phrase
 const BINS = ROOM * 20;                                // its picture: one peak for each 50 ms
 const IDLE = 0, SPEAKING = 1, PAUSED = 2;              // the listening machine
 const OCTAVE_DOWN = 1, REVERSE = 2, TELEPHONE = 3, GUTTURAL = 4;
-const YIELD = 0, DUCK = 1;
+const DEAF = 0.4;                                      // seconds it waits for an answer to die away in the room
 
 const loudness = db => Math.pow(10, db / 20);
 
@@ -257,19 +257,18 @@ class Canon {
     this.rumble = new Filter("high", 100, rate);
     this.heard = 0; this.near = 0; this.open = false; this.phase = IDLE;
     this.from = 0; this.voiced = 0; this.lastVoice = 0; this.quiet = 0;
-    this.unanswered = false;       // Shut Up was pressed: store this phrase, but say nothing
     this.closes = 0;
-    // Guard: how much of a reply comes back through the mic, learned from each reply. `echo` is that
-    // share, starting at a quarter; `sent` is how loud the reply is now, and dies away like a room.
-    this.echo = 0.25; this.sentFor = 0; this.sent = 0; this.sentNow = 0; this.sentPeak = 0; this.backPeak = 0; this.cutIn = this.unsure = false;
-    this.recent = new Float32Array(32); this.recentAt = 0;   // the mic over the last moment, a block at a time
+
+    // Taking turns
+    this.gathered = 0;             // phrases kept since it last answered
+    this.answering = false; this.queue = []; this.used = 0; this.total = 0;   // the phrases still to play
+    this.since = 0;                // how long since the last answer ended
+    this.deaf = 0;
 
     // Replying
     this.voices = Array.from({ length: 3 }, () => ({ on: false, slot: 0, at: 0, length: 0, transform: 0, gain: 0, leaving: 0 }));
     this.replying = null; this.lastPlayed = -1; this.held = -1;
-    this.mayInterrupt = true;      // false while he carries on through an Answer Now
-    this.walkFrom = -1; this.walkQuiet = 0;
-    this.ducked = 1; this.level = 0; this.dry = 1;
+    this.level = 0; this.dry = 1;
     this.slip = lab.slip().set({ semitones: -12, harmony: 0, feedback: 0, tone: 1, seconds: 0.08 });
     this.toSlip = { left: new Float32Array(128), right: new Float32Array(128) };
     this.phone = [new Filter("high", 300, rate), new Filter("high", 300, rate), new Filter("low", 3400, rate), new Filter("low", 3400, rate)];
@@ -319,38 +318,60 @@ class Canon {
     if (this.replying?.slot === slot) this.hush();
     if (this.held === slot) this.held = -1;
     if (this.lastPlayed === slot) this.lastPlayed = -1;
-    if (this.walkFrom >= k) this.walkFrom--;
+    const left = this.queue.length;
+    this.queue = this.queue.filter(s => s !== slot);
+    this.total -= left - this.queue.length;
+    if (!this.answering && k < this.gathered) this.gathered--;
   }
 
-  // How likely the phrase k back is. Random (c.memory) at 0 is always the latest, at 1 any of them
-  // alike; in between, each step back is that much less likely. The one just played is passed over,
-  // more so the more random it is.
-  odds(k, memory) {
-    const again = this.remembered.length > 1 && this.remembered[k] === this.lastPlayed;
-    return Math.pow(memory, k) * (again ? 1 - memory : 1);   // 0 to the 0 is 1
+  // ---- answering ----
+
+  // Its turn: queues `total` phrases. Random: any it remembers, each once. Otherwise the latest, in the
+  // order they were spoken. A held phrase is every answer.
+  startAnswering(total, c) {
+    this.gathered = 0; this.used = 0;
+    const all = [...this.remembered];
+    if (!all.length) return;
+    if (c.random >= 0.5) {
+      for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+      if (all.length > 1 && all[0] === this.lastPlayed) all.push(all.shift());
+      this.queue = all.slice(0, total);
+    } else this.queue = all.slice(0, total).reverse();
+    this.total = this.queue.length;
+    this.answering = true;
+    this.next(c);
   }
 
-  pick(memory) {
-    if (this.held >= 0) return this.held;
-    let total = 0;
-    for (let k = 0; k < this.remembered.length; k++) total += this.odds(k, memory);
-    let dart = Math.random() * total;
-    for (let k = 0; k < this.remembered.length; k++) if ((dart -= this.odds(k, memory)) < 0) return this.remembered[k];
-    return this.remembered[0];
+  next(c) {
+    if (!this.queue.length) return;
+    const slot = this.queue.shift();
+    this.used++;
+    this.reply(this.held >= 0 ? this.held : slot, c);
   }
 
-  // ---- replies ----
+  // Its turn is over, or cut short: back to gathering.
+  listenAgain() {
+    this.answering = false; this.queue = []; this.gathered = 0;
+    this.phase = IDLE; this.voiced = 0; this.quiet = 0;
+  }
+
+  // Between answers, and after the last.
+  takeTurns(c, n) {
+    if (this.replying) { this.since = 0; this.deaf = DEAF * this.rate; return; }
+    this.since += n;
+    if (this.deaf > 0) this.deaf -= n;
+    if (!this.answering) return;
+    if (!this.queue.length) { if (this.deaf <= 0) this.listenAgain(); }
+    else if (c.answers < 0.5 && this.since >= c.gap * this.rate) this.next(c);
+  }
 
   reply(slot, c) {
-    if (slot === undefined || slot < 0) return;
     this.hush();
     const v = this.voices.find(voice => !voice.on) ?? this.voices.reduce((a, b) => (a.gain < b.gain ? a : b));
     const s = this.slots[slot];
     Object.assign(v, { on: true, slot, at: 0, length: s.to - s.from, transform: c.transform, gain: 0, leaving: 0 });
     this.replying = v; this.lastPlayed = slot;
-    this.sentPeak = this.backPeak = this.sentFor = 0; this.cutIn = this.unsure = this.open; this.recent.fill(0);
-    this.mayInterrupt = !this.open;
-    this.walkFrom = this.remembered.indexOf(slot); this.walkQuiet = 0;
+    this.phase = IDLE; this.voiced = 0; this.quiet = 0;
   }
 
   // Fades out whatever is playing, in 80 ms.
@@ -359,24 +380,11 @@ class Canon {
     this.replying = null;
   }
 
-  // Once a reply has died away: what came back of it, up to when he spoke over it, if he did.
-  learn() {
-    // The level from about 80 ms ago: later than that could be the start of his own voice.
-    const before = this.recent[this.recentAt];
-    this.recent[this.recentAt] = this.near;
-    this.recentAt = (this.recentAt + 1) % this.recent.length;
-    if (!this.cutIn && this.sentPeak > 0) this.backPeak = Math.max(this.backPeak, before);
-
-    if (this.replying || this.sentPeak < 0.01 || this.sent > 0.1 * this.sentPeak) return;
-    if (!this.unsure) { const came = this.backPeak / this.sentPeak; this.echo = Math.max(0.003, came, 0.5 * (this.echo + came)); }
-    this.sentPeak = 0;
-  }
-
   buttons(c) {
     const pressed = id => { const now = c[id] >= 0.5, hit = now && !this.was[id]; this.was[id] = now; return hit; };
     if (pressed("clear")) {
       while (this.remembered.length) this.remove(0);
-      this.phase = IDLE; this.voiced = 0; this.quiet = 0;      // and the one being recorded
+      this.listenAgain();                                      // the phrase being recorded goes too
     }
     const unwanted = Math.round(c.remove), k = this.remembered.findIndex(slot => this.slots[slot].number === unwanted);
     if (unwanted !== this.was.remove && k >= 0) this.remove(k);
@@ -384,23 +392,20 @@ class Canon {
     if (pressed("hold")) this.held = this.slots[this.lastPlayed]?.to > 0 && this.remembered.includes(this.lastPlayed) ? this.lastPlayed : this.remembered[0] ?? -1;
     if (c.hold < 0.5) this.held = -1;
     else if (this.held < 0 && this.remembered.length) this.held = this.remembered[0];   // held before there was anything
-    if (pressed("answer")) {
-      const talking = this.phase === SPEAKING;
-      if (this.phase !== IDLE) this.store();
-      if (talking) this.begin();
-      this.reply(this.pick(c.memory), c);
+    if (pressed("answer")) {       // its turn now, with what it has; or the next answer now
+      if (this.answering) this.next(c);
+      else {
+        if (this.phase !== IDLE && this.store()) this.gathered++;
+        this.startAnswering(Math.max(1, this.gathered), c);
+      }
     }
-    if (pressed("shut_up")) {
-      this.hush();
-      this.walkFrom = -1;
-      if (this.phase !== IDLE) this.unanswered = true;
-    }
+    if (pressed("shut_up")) { this.hush(); this.listenAgain(); }
   }
 
   // ---- listening ----
 
   begin() {
-    this.phase = SPEAKING; this.voiced = 0; this.unanswered = false;
+    this.phase = SPEAKING; this.voiced = 0;
     this.from = Math.max(0, this.at - Math.round(LEAD_IN * this.rate));
     this.lastVoice = this.at;
   }
@@ -413,15 +418,6 @@ class Canon {
     this.near += (size - this.near) * (size > this.near ? attack : quick);
     const was = this.open;
     this.open = this.heard > (was ? closes : opens);
-    if (this.open && !was && this.sentPeak > 0 && !this.cutIn) {
-      // Something got past. Half a second in, what comes back has been heard and passed over, so it is
-      // him. Sooner, it may be the reply: allow for more of it.
-      this.cutIn = true;
-      this.unsure = this.sentFor < 0.5 * this.rate;
-      if (this.unsure) this.echo = Math.min(2, this.echo * 1.4);
-    }
-    if (!this.cutIn && this.sentPeak > 0) this.sentFor++;
-
     if (this.open) {
       if (this.phase === IDLE) this.begin();
       this.phase = SPEAKING;
@@ -429,34 +425,24 @@ class Canon {
       this.quiet = this.at - this.lastVoice;
       if (this.quiet > 0.15 * this.rate) this.phase = PAUSED;
       if (this.quiet >= c.gap * this.rate) { this.open = false; this.heard = this.near; this.finish(c); }
-      this.walkFrom = -1;
-      if (!was && this.replying && this.mayInterrupt && c.overlap === YIELD) this.hush();
       return;
     }
     this.quiet++;
-    if (this.quiet > 0.3 * this.rate) this.mayInterrupt = true;
     if (this.phase === SPEAKING) this.phase = PAUSED;
     if (this.phase === PAUSED && this.quiet >= c.gap * this.rate) this.finish(c);
   }
 
   tell(note) { this.note = note; this.noteFor = 4 * this.rate; }
 
-  // The Gap is up: keep the phrase, and maybe answer.
+  // The Gap is up. Gathering, the phrase is kept, and the last of them starts the answers. Answering,
+  // it was only his cue.
   finish(c) {
-    const say = !this.unanswered;
-    if (!this.store()) this.tell("Too short to be a phrase, ignored");
-    else if (!say) this.tell("Kept it. Not answering: Shut Up was pressed");
-    else if (Math.random() < c.chance) this.reply(this.pick(c.memory), c);
-    else this.tell("Kept it, chose not to answer (How Often)");
-  }
-
-  // Walk: each further Gap of silence after a reply plays the next older phrase. Not while one is held.
-  walk(c) {
-    if (c.silence !== 1 || this.walkFrom < 0 || this.replying || this.phase !== IDLE || this.held >= 0) { this.walkQuiet = 0; return; }
-    if ((this.walkQuiet += 128) < c.gap * this.rate) return;
-    const older = this.remembered[this.walkFrom + 1];
-    if (older === undefined) this.walkFrom = -1;
-    else this.reply(older, c);
+    if (this.answering) {
+      const spoke = this.voiced >= SHORTEST * this.rate;
+      this.phase = IDLE; this.quiet = 0; this.voiced = 0;
+      if (spoke) this.next(c);
+    } else if (!this.store()) this.tell("Too short to be a phrase, ignored");
+    else if (++this.gathered >= Math.round(c.gather) + 1) this.startAnswering(this.gathered, c);
   }
 
   // ---- the sound ----
@@ -464,16 +450,13 @@ class Canon {
   process(c, input, output, n) {
     const rate = this.rate, glide = 1 - Math.exp(-1 / (0.01 * rate)), attack = 1 - Math.exp(-1 / (0.005 * rate)), release = 1 - Math.exp(-1 / (0.08 * rate)), quick = 1 - Math.exp(-1 / (0.012 * rate));
     this.buttons(c);
-    this.walk(c);
+    this.takeTurns(c, n);
     if (this.noteFor > 0 && (this.noteFor -= n) <= 0) this.note = "";
-    this.learn();
     this.throat.grit += (c.grit - this.throat.grit) * 0.1;
-    // To be heard over a reply he has to beat what comes back of it, by Guard.
-    const least = loudness(c.sensitivity), opens = Math.max(least, this.sent * this.echo * loudness(c.guard)), closes = opens / 2;
-    const threshold = 20 * Math.log10(opens);
-    this.closes = least / 2;
-    const fading = Math.exp(-1 / (0.3 * rate));
-    const level = loudness(c.level), dry = c.dry >= 0.5 ? 1 : 0, duck = c.overlap === DUCK && this.open ? loudness(-9) : 1;
+    const opens = loudness(c.sensitivity), closes = opens / 2;
+    const threshold = c.sensitivity;
+    this.closes = closes;
+    const level = loudness(c.level), dry = c.dry >= 0.5 ? 1 : 0;
     const fadeIn = 1 / (0.01 * rate), fade = 0.01 * rate;
 
     for (let i = 0; i < n; i++) {
@@ -483,10 +466,10 @@ class Canon {
       s.sound[this.at % this.size] = x;
       s.peaks[bin] = Math.max(s.peaks[bin], Math.abs(x));
       this.at++;
-      this.listen(x, c, opens, closes, attack, release, quick);
+      if (this.replying || this.deaf > 0 || (this.answering && c.answers < 0.5)) { this.heard = this.near = 0; this.open = false; }
+      else this.listen(x, c, opens, closes, attack, release, quick);
 
       this.level += (level - this.level) * glide;
-      this.ducked += (duck - this.ducked) * glide * 0.4;
       this.dry += (dry - this.dry) * glide;
 
       let plain = 0, down = 0, phone = 0, throat = 0, throatFade = 0;
@@ -505,16 +488,12 @@ class Canon {
       this.throat.take(i, throat, throatFade);
       this.toSlip.left[i] = this.toSlip.right[i] = down;
       output.left[i] = plain + 0.6 * Math.tanh(4 * phone);
-      output.right[i] = this.level * this.ducked;    // kept until the rest has been added, below
+      output.right[i] = this.level;    // kept until the rest has been added, below
     }
     this.throat.give(output.left, n);
     const low = this.slip.run(this.toSlip);
     for (let i = 0; i < n; i++) {
       const reply = (output.left[i] + 0.8 * 0.5 * (low.left[i] + low.right[i])) * output.right[i];
-      const size = Math.abs(reply);
-      this.sentNow += (size - this.sentNow) * (size > this.sentNow ? attack : release);
-      this.sent = Math.max(this.sentNow, this.sent * fading);
-      this.sentPeak = Math.max(this.sentPeak, this.sentNow);
       output.left[i] = output.right[i] = reply + this.dry * 0.5 * (input.left[i] + input.right[i]);
     }
 
@@ -522,18 +501,17 @@ class Canon {
   }
 
   view(c, threshold) {
-    const walking = this.walkQuiet > 0, gap = c.gap * this.rate;
+    const gap = c.gap * this.rate, between = this.answering && !this.replying && this.queue.length && c.answers < 0.5;
+    const waited = between ? this.since : this.phase === PAUSED ? this.quiet : 0;
     return {
-      walking, note: this.note, mute: this.unanswered && this.phase !== IDLE,
-      left: (gap - (walking ? this.walkQuiet : this.quiet)) / this.rate,
-      taking: this.phase === IDLE ? 0 : (this.at - this.from) / this.rate,
-      state: this.replying ? 3 : walking ? 2 : this.phase,
-      speaking: this.phase === SPEAKING,
+      state: this.answering ? 3 : this.phase, note: this.note,
       db: 20 * Math.log10(Math.max(1e-5, this.heard)), threshold,
-      gap: walking ? this.walkQuiet / (c.gap * this.rate) : this.phase === PAUSED ? this.quiet / (c.gap * this.rate) : 0,
+      gap: waited / gap, left: (gap - waited) / this.rate,
+      taking: this.phase === IDLE ? 0 : (this.at - this.from) / this.rate,
+      done: this.answering ? this.used : this.gathered, total: this.answering ? this.total : Math.round(c.gather) + 1,
       lanes: this.remembered.map((slot, k) => {
-        const s = this.slots[slot];
-        return { number: s.number, wave: s.wave, seconds: (s.to - s.from) / this.rate, playing: this.replying?.slot === slot, held: slot === this.held, weight: this.odds(k, c.memory) };
+        const s = this.slots[slot], due = this.answering ? this.queue.includes(slot) : k < this.gathered;
+        return { number: s.number, wave: s.wave, seconds: (s.to - s.from) / this.rate, playing: this.replying?.slot === slot, held: slot === this.held, weight: due ? 1 : 0.35 };
       })
     };
   }
