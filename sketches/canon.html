@@ -82,11 +82,29 @@ Lab.fit(document.getElementById("panel"), 40, 100);
 
 const screen = document.getElementById("screen"), ctx = screen.getContext("2d");
 const STATES = ["LISTENING", "CAPTURING", "WAITING", "REPLYING"], COLOURS = ["#b9a87f", "#6fcfe6", "#ffb53a", "#ff7a4c"];
-let view = { state: 0, speaking: false, db: -70, threshold: -35, gap: 0, lanes: [] };
+let view = { running: false, state: 0, speaking: false, db: -70, threshold: -35, gap: 0, lanes: [] };
 const text = (words, x, y, size, colour, weight = 500, align = "left") => {
   ctx.font = `${weight} ${size}px "Avenir Next", "Gill Sans", Carlito, sans-serif`;
   ctx.textAlign = align; ctx.fillStyle = colour; ctx.fillText(words, x, y);
 };
+// What is going on, and what it is waiting for, in words.
+function saying() {
+  const wait = c.gap.getScaledValue(), left = Math.max(0, view.left ?? 0).toFixed(1);
+  if (!view.running) return "Press Test voice, Audio file or Mic to start";
+  if (view.state === 3) {
+    const lane = view.lanes.findIndex(l => l.playing) + 1;
+    return `Playing back ${lane ? "phrase " + lane : "a phrase"}${view.speaking ? ", and hearing a voice" : ""}`;
+  }
+  if (view.state === 2) {
+    if (view.walking) return `Next older phrase in ${left} s`;
+    if (view.mute) return "Shut Up was pressed: keeping this, not answering";
+    return c.chance.getScaledValue() <= 0 ? `Heard a pause. Keeps this in ${left} s, How Often is at 0` : `Heard a pause. ${c.chance.getScaledValue() < 0.995 ? "May answer" : "Answers"} in ${left} s`;
+  }
+  if (view.state === 1) return view.taking > 12 ? "Still hearing sound. If nobody is talking, raise Sensitivity" : `Recording. Answers after ${wait.toFixed(1)} s of quiet`;
+  if (view.note) return view.note;
+  return view.lanes.length ? "Waiting for a voice to pass the red line" : "Speak: the VOICE bar has to pass the red line";
+}
+
 // The lane whose cross is under the mouse, if any.
 let over = 0, forget = 0;
 function crossAt(e) {
@@ -110,7 +128,7 @@ function draw() {
 
   // What it is doing, to be read from across a stage.
   text(STATES[view.state], 50, 160, 124, colour, 700);
-  if (view.state === 3 && view.speaking) text("and hearing him", 56, 218, 38, "#6fcfe6");
+  text(saying(), 54, 222, 36, "#f2e8cc");
 
   // The silence filling up to an answer.
   ctx.fillStyle = "#26231b"; ctx.fillRect(50, 262, 900, 84);
@@ -151,12 +169,13 @@ draw();
 // What the sound sends with lab.show() arrives here, 30 times a second.
 Lab.sketch(c, (shown, peak) => {
   hitMeter(peak.out);
-  if (shown.view) view = shown.view;
+  if (shown.view) view = { running: true, ...shown.view };
 }, { test: "voice" });
 
 // A mic with Dry on and speakers is a howl waiting to happen, so Dry goes off with the mic. Turn it
 // back on with headphones.
 document.querySelector('.sketch-bar [data-do="mic"]').addEventListener("click", () => c.dry.setNormalisedValue(0));
+document.querySelector('.sketch-bar [data-do="stop"]').addEventListener("click", () => setTimeout(() => { view = { ...view, running: false, state: 0, db: -70, gap: 0 }; }, 100));
 </script>
 
 <!-- ===== SOUND ===== -->
@@ -258,6 +277,7 @@ class Canon {
     this.throat = new Throat(lab, rate);
     this.was = { answer: 0, hold: 0, shut_up: 0, clear: 0, remove: 0 };
     this.sinceShown = 0;
+    this.note = ""; this.noteFor = 0;   // why it said nothing, shown for four seconds
   }
 
   // ---- the phrases ----
@@ -420,10 +440,15 @@ class Canon {
     if (this.phase === PAUSED && this.quiet >= c.gap * this.rate) this.finish(c);
   }
 
+  tell(note) { this.note = note; this.noteFor = 4 * this.rate; }
+
   // The Gap is up: keep the phrase, and maybe answer.
   finish(c) {
     const say = !this.unanswered;
-    if (this.store() && say && Math.random() < c.chance) this.reply(this.pick(c.memory), c);
+    if (!this.store()) this.tell("Too short to be a phrase, ignored");
+    else if (!say) this.tell("Kept it. Not answering: Shut Up was pressed");
+    else if (Math.random() < c.chance) this.reply(this.pick(c.memory), c);
+    else this.tell("Kept it, chose not to answer (How Often)");
   }
 
   // Walk: each further Gap of silence after a reply plays the next older phrase. Not while one is held.
@@ -441,6 +466,7 @@ class Canon {
     const rate = this.rate, glide = 1 - Math.exp(-1 / (0.01 * rate)), attack = 1 - Math.exp(-1 / (0.005 * rate)), release = 1 - Math.exp(-1 / (0.08 * rate)), quick = 1 - Math.exp(-1 / (0.012 * rate));
     this.buttons(c);
     this.walk(c);
+    if (this.noteFor > 0 && (this.noteFor -= n) <= 0) this.note = "";
     this.learn();
     this.throat.grit += (c.grit - this.throat.grit) * 0.1;
     // To be heard over a reply he has to beat what comes back of it, by Guard.
@@ -497,8 +523,11 @@ class Canon {
   }
 
   view(c, threshold) {
-    const walking = this.walkQuiet > 0;
+    const walking = this.walkQuiet > 0, gap = c.gap * this.rate;
     return {
+      walking, note: this.note, mute: this.unanswered && this.phase !== IDLE,
+      left: (gap - (walking ? this.walkQuiet : this.quiet)) / this.rate,
+      taking: this.phase === IDLE ? 0 : (this.at - this.from) / this.rate,
       state: this.replying ? 3 : walking ? 2 : this.phase,
       speaking: this.phase === SPEAKING,
       db: 20 * Math.log10(Math.max(1e-5, this.heard)), threshold,
