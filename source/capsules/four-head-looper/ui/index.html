@@ -1299,9 +1299,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // Everything on the panel that belongs to each head, which dims while the head is off
   const headParts = [[], [], [], []];
   function ownedBy(h, el) { el.classList.add("head-part"); headParts[h].push(el); }
+  const headIsOn = h => loopEnabled[h] || headPlaying[h];
   function showHeadsOff() {
     headParts.forEach((parts, h) => {
-      const on = loopEnabled[h] || headPlaying[h];
+      const on = headIsOn(h);
       parts.forEach(el => el.classList.toggle("off", !on));
     });
   }
@@ -1594,46 +1595,48 @@ document.addEventListener("DOMContentLoaded", () => {
       const w = getHeadWindow(h), col = HEAD_COLORS[h];
       const bLvl = burstLevel[h];
       const isModded = (modAtt.get(`head${h+1}_pos`) !== 0) || (modAtt.get(`head${h+1}_size`) !== 0) || (bLvl > 0.005);
-      const bx1 = wb.start * W, bx2 = wb.end * W;
-      const x1 = w.start * W, x2 = w.end * W, yb = 8 + h * 32;
-      if (isModded) {
-        ctx.save();
-        ctx.globalAlpha = 0.32;
-        ctx.strokeStyle = col;
-        ctx.setLineDash([4, 3]);
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx1, yb, Math.max(4, bx2 - bx1), 26);
-        ctx.restore();
-      }
-      if (bLvl > 0.02) {
-        ctx.save();
-        ctx.shadowColor = col;
-        ctx.shadowBlur = 18 * bLvl;
-        ctx.fillStyle = col;
-        ctx.globalAlpha = 0.20 + bLvl * 0.38;
-        ctx.fillRect(x1, yb, Math.max(4, x2 - x1), 26);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = col;
-        ctx.globalAlpha = 0.16;
-        ctx.fillRect(x1, yb, Math.max(4, x2 - x1), 26);
-      }
-      // The loop, in each head's colour: bright where that head plays it.
-      if (recordedSec > 0.01) {
-        const bw = W / wavePeaks.length;
-        ctx.fillStyle = col;
-        for (let i = 0; i < wavePeaks.length; i++) {
-          const x = i * bw, ph = Math.max(0.5, wavePeaks[i] * 11);
-          ctx.globalAlpha = x + bw > x1 && x < x2 ? 0.8 : 0.16;
-          ctx.fillRect(x, yb + 13 - ph, Math.max(1, bw - 0.5), ph * 2);
+      if (headIsOn(h)) {   // a head that is off has no box
+        const bx1 = wb.start * W, bx2 = wb.end * W;
+        const x1 = w.start * W, x2 = w.end * W, yb = 8 + h * 32;
+        if (isModded) {
+          ctx.save();
+          ctx.globalAlpha = 0.32;
+          ctx.strokeStyle = col;
+          ctx.setLineDash([4, 3]);
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx1, yb, Math.max(4, bx2 - bx1), 26);
+          ctx.restore();
         }
+        if (bLvl > 0.02) {
+          ctx.save();
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 18 * bLvl;
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.20 + bLvl * 0.38;
+          ctx.fillRect(x1, yb, Math.max(4, x2 - x1), 26);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.16;
+          ctx.fillRect(x1, yb, Math.max(4, x2 - x1), 26);
+        }
+        // The loop, in each head's colour: bright where that head plays it.
+        if (recordedSec > 0.01) {
+          const bw = W / wavePeaks.length;
+          ctx.fillStyle = col;
+          for (let i = 0; i < wavePeaks.length; i++) {
+            const x = i * bw, ph = Math.max(0.5, wavePeaks[i] * 11);
+            ctx.globalAlpha = x + bw > x1 && x < x2 ? 0.8 : 0.16;
+            ctx.fillRect(x, yb + 13 - ph, Math.max(1, bw - 0.5), ph * 2);
+          }
+        }
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = bLvl > 0.1 ? "#ffffff" : (isModded ? "#5ce1ff" : col);
+        ctx.lineWidth = loopEnabled[h] ? 2 : 1.25;
+        ctx.strokeRect(x1, yb, Math.max(4, x2 - x1), 26);
+        ctx.fillStyle = col;
+        ctx.fillRect(Math.max(x1, Math.min(x2, phases[h] * W)) - 1.5, yb - 2, 3, 30);
       }
-      ctx.globalAlpha = 0.95;
-      ctx.strokeStyle = bLvl > 0.1 ? "#ffffff" : (isModded ? "#5ce1ff" : col);
-      ctx.lineWidth = loopEnabled[h] ? 2 : 1.25;
-      ctx.strokeRect(x1, yb, Math.max(4, x2 - x1), 26);
-      ctx.fillStyle = col;
-      ctx.fillRect(Math.max(x1, Math.min(x2, phases[h] * W)) - 1.5, yb - 2, 3, 30);
       document.getElementById(`hudLoop${h}`).textContent = loopEnabled[h] ? "[LOOP]" : "";
       document.getElementById(`hudPan${h}`).textContent = formatPan(livePanVal[h]);
       document.getElementById(`hudPos${h}`).textContent = (w.start * recordedSec).toFixed(1) + "s";

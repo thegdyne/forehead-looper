@@ -5,7 +5,7 @@
 - **Fine MIDI control:** hold FINE (CC 99) and your controller's knobs move 12 times less. The
   computer's Shift does it too, while the plugin's window has the keyboard.
 - **See which heads are on:** each head has a Loop button, lit in its own colour, in place of the
-  small light. A head that is off is dim, and Mute lights red.
+  small light. A head that is off is dim and has no box on the screen. Mute lights red.
 
 ## 1.0.0
 
