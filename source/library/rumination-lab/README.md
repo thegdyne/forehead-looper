@@ -36,8 +36,9 @@ top is the guide. After changing `sound/`, run `sketch/build.sh` so the browser 
 panel, from the boxes in its `panel.json`. `build_library.py` says how at the top.
 
 `nameplate.py` burns a pedal's name into a wooden plaque, with its look in `nameplate.json`. The page
-shows it with `<div class="nameplate picture"><img src="./assets/nameplate.png" alt="Canon"></div>`.
-Without `picture`, `<div class="nameplate">Canon</div>` is the brass one Four Head Looper has.
+has `<div class="nameplate picture"><img src="./assets/nameplate.png" alt="Canon"></div>`, and
+`--page` renders the picture from the name in its `alt`. A sketch needs no render:
+`<div class="nameplate">Canon</div>` writes the name on the bare plaque.
 
 ## A new pedal
 
@@ -45,6 +46,7 @@ Start from its sketch: the control list and the panel carry over, and its new so
 
 1. `source/capsules/<name>/`: `Parameters.h`, `midi-map.json` and `Capsule.h`, which includes the
    sound blocks it wants and says how they are joined.
-2. `panel.json`, then render it and its nameplate.
+2. `panel.json`, then render it.
 3. `ui/index.html`: place the parts over the boxes, and `plugin.link(id, state, el)` each one.
+   Then render its nameplate.
 4. Its name, codes and `CAPSULE_DIR` at the top of `CMakeLists.txt`.

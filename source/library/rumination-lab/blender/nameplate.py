@@ -1,11 +1,15 @@
 # Renders a pedal's name burnt into a wooden plaque. The look is in nameplate.json. From the top
 # of the repo:
 #
-#   blender --background --python-exit-code 1 --python source/library/rumination-lab/blender/nameplate.py -- --text "Canon" --out source/capsules/<name>/ui/assets/nameplate.png
+#   A pedal's own, from its page, which has <img src="./assets/nameplate.png" alt="Its Name">:
+#     blender --background --python-exit-code 1 --python source/library/rumination-lab/blender/nameplate.py -- --page source/capsules/<name>/ui/index.html
+#
+#   The same for any name, to try one:  -- --text "Canon" --out Builds/nameplate-test.png
+#   The bare plaque in page/parts/, which lab.css writes on when a page has no picture:  -- --blank
 #
 # It is apart from build_library.py because that re-renders every picture when its script or
 # theme.json changes. Sizes in nameplate.json are page pixels; one unit here is 100 of them.
-import argparse, json, math, os, random, sys
+import argparse, html, json, math, os, random, re, sys
 import bpy
 import numpy as np
 
@@ -17,14 +21,29 @@ import build_library as lib
 MARGIN = 0.02        # clear space round the plaque
 NAIL_INSET = 0.11    # from each end to its nail
 TEXT_INSET = 0.25    # from each end to the name
+BLANK_WIDTH = 2.4    # lab.css stretches its middle to fit the name
 MAP_SCALE, PICTURE_SCALE = 12, 4   # picture pixels to a page pixel
 
 
 def parse_args():
     p = argparse.ArgumentParser()
-    p.add_argument("--text", required=True)
-    p.add_argument("--out", required=True)
-    return p.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    p.add_argument("--page", default="")
+    p.add_argument("--blank", action="store_true")
+    p.add_argument("--text", default="")
+    p.add_argument("--out", default="")
+    args = p.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+    if args.page:
+        tags = re.findall(r"<img\b[^>]*>", open(args.page, encoding="utf-8").read())
+        tag = next((t for t in tags if "nameplate.png" in t), "")
+        src, alt = re.search(r'src="([^"]+)"', tag), re.search(r'alt="([^"]+)"', tag)
+        if not (src and alt):
+            p.error(args.page + ' has no <img src="./assets/nameplate.png" alt="Its Name">')
+        args.text, args.out = html.unescape(alt[1]), os.path.join(os.path.dirname(args.page), src[1])
+    elif args.blank:
+        args.text, args.out = "", os.path.join(lib.PARTS, "nameplate_blank.png")
+    elif not (args.text and args.out):
+        p.error("say what to render: --page <index.html>, --blank, or --text and --out")
+    return args
 
 
 def frame(scene, width, height, scale):
@@ -103,19 +122,22 @@ def stray_marks(look, words, name, x, y, width, height):
 def burn_map(scene, look, words, path):
     # Red is where the iron touched, green the scorch round it, blue the plaque's singed edge.
     lib.new_scene(scene, 1.0, fill=False)
-    width = math.ceil((letters(look, words) + 2 * TEXT_INSET) * 100) / 100
+    width = math.ceil((letters(look, words) + 2 * TEXT_INSET) * 100) / 100 if words else BLANK_WIDTH
     height = look["height"] / 100
     full, tall = width + 2 * MARGIN, height + 2 * MARGIN
-    frame(scene, full, tall, MAP_SCALE)
-    scene.render.filepath = path
-    bpy.ops.render.render(write_still=True)
-    name = lib.read_rgba(path)[:, :, 3]
+    if words:
+        frame(scene, full, tall, MAP_SCALE)
+        scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        name = lib.read_rgba(path)[:, :, 3]
+    else:
+        name = np.zeros((round(tall * 100 * MAP_SCALE), round(full * 100 * MAP_SCALE)), dtype=np.float32)
 
     rows, columns = name.shape
     x = (((np.arange(columns) + 0.5) / columns - 0.5) * full)[None, :]
     y = (((np.arange(rows) + 0.5) / rows - 0.5) * tall)[:, None]
     to_edge = np.maximum(np.minimum(width / 2 - np.abs(x), height / 2 - np.abs(y)), 0)
-    burnt = np.maximum(name, stray_marks(look, words, name, x, y, width, height))
+    burnt = np.maximum(name, stray_marks(look, words, name, x, y, width, height)) if words else name
     pixels = np.ones((rows, columns, 4), dtype=np.float32)
     pixels[:, :, 0] = blurred(burnt, 0.0022)
     reach = look["scorch_reach"] / 100
