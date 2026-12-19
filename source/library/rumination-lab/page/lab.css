@@ -66,8 +66,8 @@ html, body {
   justify-self: center; height: 32px; padding: 0 5px; white-space: nowrap;
   border: 0 solid transparent; border-width: 0 20px; border-image: url("parts/nameplate_blank.png") 0 80 fill / 0 20px stretch;
   filter: drop-shadow(1px 2px 2px rgba(0,0,0,0.75));
-  font: 700 18px/32px Georgia, "Times New Roman", serif; letter-spacing: 0.06em; text-transform: uppercase; color: #0b0604;
-  text-shadow: 0 0 1px #1c0a03, 0 0 3px rgba(61,26,7,0.9), 0 0 6px rgba(122,65,25,0.8), 0 1px 0 rgba(255,220,160,0.22);
+  font: 700 18px/32px Georgia, "Times New Roman", serif; letter-spacing: 0.1em; text-transform: uppercase; color: #0b0604;
+  text-shadow: 1px 0 0.5px #e6c48c, -1px 0 0.5px #e6c48c, 0 1px 0.5px #e6c48c, 0 -1px 0.5px #e6c48c, 0 0 5px rgba(122,65,25,0.6);
 }
 .nameplate.picture { padding: 0; border: 0; border-image: none; }
 .nameplate.picture img { display: block; height: 32px; }
