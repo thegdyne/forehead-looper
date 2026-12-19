@@ -76,6 +76,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H3 Pan Mod | `mod_head3_pan` | Knob | -100 to 100 % | 0 % |
 | H4 Pan Mod | `mod_head4_pan` | Knob | -100 to 100 % | 0 % |
 | Input | `input_level` | Knob | -24 to 24 dB | 0 dB |
+| Rec Threshold | `rec_threshold` | Knob | -60 to 0 dB | -36 dB |
 | Rev Route | `rev_route` | Steps | Input, Both, Loop | Both |
 | Rev Type | `rev_type` | Steps | Pedal, Room, Chamber, Hall, Plate, Spring, Shimmer | Hall |
 | Dly Sync | `dly_sync` | Steps | Free, Sync | Free |
@@ -83,6 +84,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Slip Direction | `slip_direction` | Steps | Forward, Both, Reverse | Forward |
 | Slip Interval | `slip_interval` | Steps | Oct Dn, Min 3rd, Maj 3rd, 4th, 5th, Oct Up, Detune | 5th |
 | Mode | `pre_mode` | Steps | REV, DLY, SLIP | REV |
+| Rec Auto | `rec_auto` | Steps | Off, Start, Start + Stop | Off |
 | Rev Wet On | `rev_wet_on` | Switch | Off, On | On |
 | Rev Freeze | `rev_freeze` | Switch | Off, On | Off |
 | Dly Wet On | `dly_wet_on` | Switch | Off, On | On |

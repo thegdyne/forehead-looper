@@ -350,6 +350,65 @@ TEST_CASE ("Looper: the loop survives a prepare at the same rate", "[capsule][lo
     CHECK (rig.out[900] == Catch::Approx (0.5f));
 }
 
+TEST_CASE ("Looper: Auto waits for the threshold, and keeps the moment before it", "[capsule][looper]")
+{
+    Rig rig;
+    rig.settings.loop.automatic = capsule::Looper::Auto::start;
+    rig.settings.loop.threshold = 0.1f;
+    rig.settings.loop.record = true;
+    rig.run (20000, [] (int) { return 0.05f; });
+    CHECK (rig.live()["state"][0] == 4.0f);
+    CHECK (rig.live()["length"][0] == 0.0f);
+    rig.run (10000, [] (int) { return 0.5f; });
+    CHECK (rig.live()["state"][0] == 1.0f);
+    // Quiet doesn't end it: REC does.
+    rig.quiet (150000);
+    CHECK (rig.live()["state"][0] == 1.0f);
+    rig.settings.loop.record = false;
+    rig.quiet (960);
+    CHECK (rig.live()["state"][0] == 2.0f);
+    CHECK (rig.live()["length"][0] == Catch::Approx (160480.0 / rate).margin (0.001));
+    // 10 ms of what came before, then the note.
+    CHECK (rig.out[400] == Catch::Approx (0.05f));
+    CHECK (rig.out[560] == Catch::Approx (0.5f));
+    // REC off while it waits: nothing is recorded.
+    rig.settings.loop.clear = rig.settings.loop.record = true;
+    rig.quiet (100);
+    CHECK (rig.live()["state"][0] == 4.0f);
+    rig.settings.loop.clear = rig.settings.loop.record = false;
+    rig.run (1000, [] (int) { return 0.5f; });
+    CHECK (rig.live()["state"][0] == 0.0f);
+}
+
+TEST_CASE ("Looper: Auto start and stop ends the loop where the sound did, and Clear waits for the next", "[capsule][looper]")
+{
+    Rig rig;
+    rig.settings.loop.automatic = capsule::Looper::Auto::startStop;
+    rig.settings.loop.threshold = 0.1f;
+    rig.settings.loop.record = true;
+    rig.quiet (5000);
+    // A knock is too short for a loop.
+    rig.run (1000, [] (int) { return 0.5f; });
+    rig.quiet (100000);
+    CHECK (rig.live()["state"][0] == 4.0f);
+    // A rest shorter than two seconds is part of the loop.
+    rig.run (24000, [] (int n) { return sine (n); });
+    rig.quiet (48000);
+    rig.run (24000, [] (int n) { return sine (n); });
+    rig.quiet (97000);
+    CHECK (rig.live()["state"][0] == 2.0f);
+    CHECK (rig.live()["length"][0] == Catch::Approx (96480.0 / rate).margin (0.003));
+    // REC is still on, and nothing more is recorded.
+    rig.run (200000, [] (int) { return 0.9f; });
+    CHECK (biggest (rig.out) < 0.51f);
+    rig.settings.loop.clear = true;
+    rig.quiet (100);
+    rig.settings.loop.clear = false;
+    CHECK (rig.live()["state"][0] == 4.0f);
+    rig.run (9600, [] (int n) { return sine (n); });
+    CHECK (rig.live()["state"][0] == 1.0f);
+}
+
 TEST_CASE ("Looper: in the plugin, with the input from the host and REC from a MIDI button", "[capsule][looper]")
 {
     PluginProcessor plugin;

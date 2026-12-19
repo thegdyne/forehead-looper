@@ -144,6 +144,17 @@
     justify-self: end; display: flex; align-items: center; gap: 8px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums;
   }
+  /* Hands-free recording: the line on the input meter, and its button by Clear. */
+  .meter-wrap { position: relative; }
+  .threshold { display: none; position: absolute; top: -4px; bottom: -4px; width: 15px; margin-left: -7.5px; cursor: ew-resize; touch-action: none; }
+  .threshold::before { content: ""; position: absolute; left: 6px; width: 3px; top: 0; bottom: 0; background: #ff5a3c; box-shadow: 0 0 5px rgba(255,90,60,0.8); }
+  .threshold span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: 10px; color: #ffb08a; white-space: nowrap; }
+  .auto-on .threshold { display: block; }
+  .auto-btn { display: none; }
+  .in-plugin .auto-btn { display: inline-block; position: relative; min-width: 118px; }
+  .auto-btn.on { background: var(--lit); color: #2a1605; text-shadow: none; }
+  @keyframes waiting { 50% { opacity: 0.45; } }
+  [data-param="rec_toggle"].waiting .pill-btn { animation: waiting 1s infinite; }
   .lorenz-speed-box, .cap-mix-box { position: relative; }
   .deck .pane:last-child { justify-content: space-between; }
 </style>
@@ -176,7 +187,10 @@
           <div class="input-level" id="inputLevel" data-param="input_level" title="Input level. Drag up or down, double-click to reset">
             <span>INPUT</span><div class="input-dial"></div><span class="input-db"></span>
           </div>
-          <div class="meter" id="inputMeter" title="Input signal, left and right, -60 to 0 dB"></div>
+          <div class="meter-wrap" id="recThreshold" data-param="rec_threshold">
+            <div class="meter" id="inputMeter" title="Input signal, left and right, -60 to 0 dB"></div>
+            <div class="threshold" title="Auto records when the input passes this line. Drag it"><span></span></div>
+          </div>
           <span class="clip-light" id="clipLight" title="The input reached 0 dB">CLIP</span>
         </div>
       </div>
@@ -281,8 +295,9 @@
           <div class="head-reset-row" id="headModResetRow"></div>
           <div class="hairline"></div>
           <div class="section-label">
-            <span>Buffer Transport &amp; Triggers (B5-B8)</span>
+            <span>Transport (B5-B8)</span>
             <span style="display:flex;align-items:center;gap:8px;">
+              <button class="mod-reset-btn auto-btn" id="btnAuto" data-param="rec_auto" title="Hands-free recording. Start: press REC, and it records when you play. Start + Stop: it also sets the loop after 2 seconds of quiet">Auto: Off</button>
               <button class="mod-reset-btn" id="btnClear" data-param="clear_loop" style="position:relative;" title="Empty the loop">Clear</button>
               <span>Stage: <span id="stageBadge" style="color:var(--amber);display:inline-block;min-width:140px;font-variant-numeric:tabular-nums;">LIVE</span></span>
             </span>
@@ -315,7 +330,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let sampleRate = 44100;
   let monoSamples = new Float32Array(0);
   let recordedSec = 0;
-  let loopState = 0;   // in the plugin: empty, recording, playing, overdubbing
+  let loopState = 0;   // in the plugin: empty, recording, playing, overdubbing, waiting for the threshold
 
   const anchors = [0.0, 0.25, 0.52, 0.78];
   const phases = [0.0, 0.25, 0.52, 0.78];
@@ -456,6 +471,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Input level (shown in the plugin) and Clear: no CC until one is learned
     { id: "input_level", name: "Input", slot: "in", type: "float", min: -24, max: 24, def: 0, unit: "dB", kind: "continuous", cc: null },
+    { id: "rec_threshold", name: "Rec Threshold", slot: "thr", type: "float", min: -60, max: 0, def: -36, unit: "dB", kind: "continuous", cc: null },
+    { id: "rec_auto", name: "Auto", slot: "auto", type: "stepped", labels: ["Off", "Start", "Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: null },
     { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
 
     // Capacitors: fire one, or empty them all
@@ -1371,6 +1388,32 @@ document.addEventListener("DOMContentLoaded", () => {
     s.valueChangedEvent.addListener(paint);
   }
 
+  // Hands-free recording (in the plugin): off, starts by itself, or starts and stops
+  const autoState = paramMap.get("rec_auto"), threshold = paramMap.get("rec_threshold");
+  {
+    const btn = document.getElementById("btnAuto"), wrap = document.getElementById("recThreshold"), line = wrap.querySelector(".threshold");
+    const paint = () => {
+      const choice = autoState.getScaledValue();
+      btn.textContent = `Auto: ${autoState.def.labels[choice]}`;
+      btn.classList.toggle("on", choice > 0);
+      wrap.classList.toggle("auto-on", choice > 0);
+      // The meter's bars are 6 px in from its edges, -60 to 0 dB as the threshold is.
+      line.style.left = `calc(6px + (100% - 12px) * ${threshold.getNormalisedValue()})`;
+      line.querySelector("span").textContent = `${Math.round(threshold.getScaledValue())}dB`;
+    };
+    paint();
+    autoState.valueChangedEvent.addListener(paint);
+    threshold.valueChangedEvent.addListener(paint);
+    btn.onclick = () => autoState.setNormalisedValue(((autoState.getScaledValue() + 1) % 3) / 2);
+    line.addEventListener("pointerdown", e => { line.setPointerCapture(e.pointerId); e.preventDefault(); });
+    line.addEventListener("pointermove", e => {
+      if (!line.hasPointerCapture(e.pointerId)) return;
+      const { left, width } = wrap.getBoundingClientRect(), edge = 6 * width / wrap.offsetWidth;
+      threshold.setNormalisedValue(Math.max(0, Math.min(1, (e.clientX - left - edge) / (width - 2 * edge))));
+    });
+    line.addEventListener("dblclick", () => resetParam("rec_threshold"));
+  }
+
   // Crossfader F9
   const xfState = paramMap.get("mix"), xfReadout = document.getElementById("xfReadout");
   Lab.crossfader(document.getElementById("xfWrap"), xfState, { badge: "CC 107", reset: () => resetParam("mix") });
@@ -1443,7 +1486,8 @@ document.addEventListener("DOMContentLoaded", () => {
     for (let i = 1; i < 8; i++) { const gx = (W / 8) * i; ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
     if (recordedSec <= 0.01) {
       ctx.fillStyle = "rgba(242,220,176,0.6)"; ctx.font = "10px ui-monospace, monospace"; ctx.textAlign = "center";
-      ctx.fillText(plugin ? "EMPTY  |  PRESS REC TO RECORD THE INPUT" : "EMPTY  |  LOAD AUDIO OR HIT REC", W / 2, H - 4);
+      const auto = autoState.getScaledValue();
+      ctx.fillText(loopState === 4 ? `WAITING  |  PLAY, AND IT RECORDS ABOVE ${Math.round(threshold.getScaledValue())} dB` : plugin && auto > 0 ? "EMPTY  |  PRESS REC, THEN PLAY" : plugin ? "EMPTY  |  PRESS REC TO RECORD THE INPUT" : "EMPTY  |  LOAD AUDIO OR HIT REC", W / 2, H - 4);
     }
     for (let h = 0; h < 4; h++) {
       const wb = getBaseHeadWindow(h);
@@ -1498,7 +1542,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const pTxt = (semi > 0 ? "+" : "") + semi + "st";
       document.getElementById(`hudSize${h}`).textContent = (si.rev ? "R " : "F ") + formatSamples(w.len) + " " + pTxt;
     }
-    if (plugin) stageBadge.textContent = ["EMPTY", "RECORDING", "PLAYING", "OVERDUBBING"][loopState] + (loopState > 0 ? ` ${recordedSec.toFixed(1)}s` : "");
+    if (plugin) stageBadge.textContent = ["EMPTY", "RECORDING", "PLAYING", "OVERDUBBING", "WAITING"][loopState] + (loopState > 0 && loopState < 4 ? ` ${recordedSec.toFixed(1)}s` : "");
     else stageBadge.textContent = paramMap.get("rev_freeze").getNormalisedValue() > 0.5 ? (preMode === "rev" ? "FROZEN" : "HOLD") : "LIVE";
     ctx.globalAlpha = 1;
     requestAnimationFrame(draw);
@@ -1628,7 +1672,9 @@ document.addEventListener("DOMContentLoaded", () => {
         [brownWalk[h].pos, brownWalk[h].size, brownWalk[h].pitch, brownWalk[h].pan] = live.thrown.slice(h * 4, h * 4 + 4);
       }
       // REC says what the next press does.
-      recLabel.textContent = ["REC", "SET LOOP", "OVERDUB", "STOP DUB"][loopState];
+      const auto = autoState.getScaledValue() > 0, recOn = paramMap.get("rec_toggle").getNormalisedValue() > 0.5;
+      recLabel.textContent = [auto ? "ARM" : "REC", "SET LOOP", recOn ? "DISARM" : "OVERDUB", "STOP DUB", "CANCEL"][loopState];
+      recLabel.closest(".pill-ctrl").classList.toggle("waiting", loopState === 4);
       if (changed.includes("tempo")) {
         bpm = live.tempo[0];
         bpmInput.value = Math.round(bpm * 10) / 10;

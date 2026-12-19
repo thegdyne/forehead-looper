@@ -16,8 +16,13 @@
 //
 // REC on with no loop records one; REC off ends it there, and that is the loop: every head whose
 // Loop is on starts. REC on after that overdubs, adding to what is there. At five minutes the
-// loop closes by itself. Clear empties it; with REC still on, a new recording starts at once. So
-// while REC is lit, something is always being recorded.
+// loop closes by itself. Clear empties it; with REC still on, a new recording starts at once.
+//
+// Hands free (Auto), REC on with no loop waits instead, and the recording starts when the input
+// reaches the threshold, a moment before it so the attack is kept. With Auto::startStop it also
+// ends by itself, after quietSeconds below the threshold, and the loop ends where the sound did.
+// REC is then still on but nothing is recorded: Clear waits for the next one, and REC off and on
+// again overdubs.
 //
 // A head plays a window of the loop (Position, Size), forwards or backwards, at its own pitch,
 // round and round (Loop) or once (Trig). Where it goes round, the end is crossfaded with what
@@ -35,7 +40,11 @@ public:
     static constexpr double minWindow = 256.0;     // samples, at Size 0
     static constexpr std::size_t waveBins = 280;
 
-    enum class State { empty, recording, playing, overdubbing };
+    static constexpr double leadSeconds = 0.01;    // kept from before the threshold was reached
+    static constexpr double quietSeconds = 2.0;
+
+    enum class State { empty, recording, playing, overdubbing, waiting };
+    enum class Auto { off, start, startStop };
 
     struct HeadSettings
     {
@@ -51,6 +60,8 @@ public:
     {
         bool record = false;
         bool clear = false;
+        Auto automatic = Auto::off;
+        float threshold = 0.016f;   // a level, not dB
         std::array<HeadSettings, headCount> heads;
     };
 
@@ -69,7 +80,8 @@ public:
         dubStep = static_cast<float> (1.0 / (0.005 * rate));
         glide = static_cast<float> (1.0 - std::exp (-1.0 / (0.01 * rate)));
         buffer.assign (static_cast<std::size_t> (maxLength + 2 * margin), 0.0f);
-        before.assign (static_cast<std::size_t> (margin), 0.0f);
+        lead = static_cast<int> (leadSeconds * rate);
+        before.assign (static_cast<std::size_t> (margin + lead), 0.0f);
         peakCount = static_cast<std::size_t> (maxLength / peakSamples + 1);
         peaks = std::make_unique<std::atomic<float>[]> (peakCount);
         beforeIndex = 0;
@@ -86,14 +98,14 @@ public:
         {
             empty();
             if (now.record)
-                startRecording();
+                begin (now);
         }
         if (now.record && !was.record)
         {
             if (length == 0)
             {
                 if (!recording)
-                    startRecording();
+                    begin (now);
             }
             else if (heads[0].active)
                 // What is played now goes where head 1 is, so it lands on what is being heard.
@@ -101,6 +113,10 @@ public:
         }
         else if (!now.record && recording)
             finishRecording (now);
+        if (!now.record)
+            waiting = resting = false;
+        else if (waiting && now.automatic == Auto::off)
+            startRecording (0);
 
         if (length > 0)
             for (std::size_t h = 0; h < heads.size(); ++h)
@@ -111,10 +127,11 @@ public:
                     start (heads[h]);
             }
         was = now;
-        shown.store (static_cast<int> (recording        ? State::recording
-                                           : length == 0 ? State::empty
-                                           : now.record  ? State::overdubbing
-                                                         : State::playing),
+        shown.store (static_cast<int> (recording                   ? State::recording
+                                           : waiting                ? State::waiting
+                                           : length == 0            ? State::empty
+                                           : now.record && !resting ? State::overdubbing
+                                                                    : State::playing),
                      std::memory_order_relaxed);
     }
 
@@ -139,12 +156,14 @@ public:
         return out;
     }
 
-    // ...and what goes into the loop, if REC is on.
-    void record (float in) noexcept
+    // ...and what goes into the loop, if REC is on. `level` is what the threshold listens to.
+    void record (float in, float level) noexcept
     {
+        if (waiting && level >= was.threshold)
+            startRecording (lead);
         write (in);
         before[static_cast<std::size_t> (beforeIndex)] = in;
-        if (++beforeIndex == margin)
+        if (++beforeIndex == static_cast<int> (before.size()))
             beforeIndex = 0;
     }
 
@@ -215,7 +234,7 @@ private:
 
     void empty() noexcept
     {
-        recording = false;
+        recording = waiting = resting = false;
         length = recorded = writeAt = afterLeft = 0;
         dub = 0.0f;
         for (auto& head : heads)
@@ -227,16 +246,40 @@ private:
         waveRevision.fetch_add (1, std::memory_order_release);
     }
 
-    void startRecording() noexcept
+    void begin (const Settings& now) noexcept
     {
-        // The margin before the loop: the input just before now.
-        for (int i = 0; i < margin; ++i)
-            buffer[static_cast<std::size_t> (i)] = before[static_cast<std::size_t> ((beforeIndex + i) % margin)];
-        recorded = 0;
+        if (now.automatic == Auto::off)
+            startRecording (0);
+        else
+            waiting = true;
+    }
+
+    // The loop starts `early` samples ago, up to `lead`.
+    void startRecording (int early) noexcept
+    {
+        // The margin before the loop, then the loop's first samples: the input just before now.
+        const auto oldest = beforeIndex + lead - early;
+        for (int i = 0; i < margin + early; ++i)
+            buffer[static_cast<std::size_t> (i)] = before[static_cast<std::size_t> (oldest + i) % before.size()];
+        for (int i = 0; i < early; ++i)
+            notePeak (i, std::abs (buffer[static_cast<std::size_t> (margin + i)]), i % peakSamples == 0);
+        recorded = early;
+        quiet = 0;
+        waiting = false;
         recording = true;
     }
 
-    void finishRecording (const Settings& now) noexcept
+    // It has gone quiet: the loop ends where the sound did. What was recorded after that is the
+    // margin. Too short to be a loop (a knock), and it waits for the next sound.
+    void finishQuiet() noexcept
+    {
+        recorded -= quiet;
+        finishRecording (was, true);
+        waiting = length == 0;
+        resting = length > 0;
+    }
+
+    void finishRecording (const Settings& now, bool ranOn = false) noexcept
     {
         recording = false;
         if (recorded < static_cast<int> (minSeconds * rate))
@@ -246,9 +289,11 @@ private:
         }
         length = recorded;
         writeAt = 0;
-        // The margin after the loop: the input from here on fills it (write).
-        std::fill_n (buffer.begin() + margin + length, margin, 0.0f);
-        afterLeft = margin;
+        // The margin after the loop: the input from here on fills it (write), unless the recording
+        // ran on past the loop's end and it is there already.
+        if (!ranOn)
+            std::fill_n (buffer.begin() + margin + length, margin, 0.0f);
+        afterLeft = ranOn ? 0 : margin;
         waveRevision.fetch_add (1, std::memory_order_release);
         for (std::size_t h = 0; h < heads.size(); ++h)
         {
@@ -376,8 +421,11 @@ private:
         {
             buffer[static_cast<std::size_t> (margin + recorded)] = in;
             notePeak (recorded, std::abs (in), recorded % peakSamples == 0);
+            quiet = std::abs (in) < 0.5f * was.threshold ? quiet + 1 : 0;
             if (++recorded == maxLength)
                 finishRecording (was);
+            else if (was.automatic == Auto::startStop && quiet >= static_cast<int> (quietSeconds * rate))
+                finishQuiet();
             return;
         }
         if (length == 0)
@@ -386,7 +434,7 @@ private:
             buffer[static_cast<std::size_t> (margin + length + margin - afterLeft--)] = in;
 
         // Overdubs fade in and out over 5 ms.
-        dub = std::clamp (dub + (was.record ? dubStep : -dubStep), 0.0f, 1.0f);
+        dub = std::clamp (dub + (was.record && !resting ? dubStep : -dubStep), 0.0f, 1.0f);
         if (dub > 0.0f)
         {
             const auto add = in * dub;
@@ -423,12 +471,15 @@ private:
 
     // Audio thread.
     double rate = 0.0;
-    int margin = 0, maxLength = 0, fadeSamples = 1, startFade = 1;
+    int margin = 0, lead = 0, maxLength = 0, fadeSamples = 1, startFade = 1;
     float dubStep = 1.0f, glide = 1.0f, dub = 0.0f;
     std::vector<float> buffer;   // margin, loop, margin
-    std::vector<float> before;   // the last `margin` samples of input, round and round
+    std::vector<float> before;   // the last margin + lead samples of input, round and round
     int beforeIndex = 0;
     bool recording = false;
+    bool waiting = false;        // for the threshold
+    bool resting = false;        // it ended by itself and REC is still on
+    int quiet = 0;               // samples since the recording was last above half the threshold
     int recorded = 0, length = 0, writeAt = 0, afterLeft = 0;
     std::array<Head, headCount> heads;
     Settings was;

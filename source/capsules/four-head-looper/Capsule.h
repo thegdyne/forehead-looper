@@ -106,6 +106,8 @@ public:
             get (param::mix) / 100.0f,
             { get (recToggle) >= 0.5f,
               get (clearLoop) >= 0.5f,
+              static_cast<Looper::Auto> (std::clamp (index (param::recAuto), 0, 2)),
+              std::pow (10.0f, get (recThreshold) / 20.0f),
               { head (head1Pos, head1Size, head1Pitch, head1Vol, head1Loop, trigHead1),
                 head (head2Pos, head2Size, head2Pitch, head2Vol, head2Loop, trigHead2),
                 head (head3Pos, head3Size, head3Pitch, head3Vol, head3Loop, trigHead3),
@@ -168,7 +170,7 @@ public:
             capacitors.listen (mono);
             const auto loop = looper.play ([this] (std::size_t h, float sample, bool wentRound) { return capacitors.process (h, sample, wentRound); });
             const auto [wet, recorded, dry] = effects.process ({ l, r }, loop, capacitors.takeSend());
-            looper.record (mono + 0.5f * (recorded.left + recorded.right));
+            looper.record (mono + 0.5f * (recorded.left + recorded.right), std::max (std::abs (l), std::abs (r)));
             left[i] = dry * (l * (1.0f - mix) + loop.left * mix) + wet.left;
             right[i] = dry * (r * (1.0f - mix) + loop.right * mix) + wet.right;
         }
@@ -197,7 +199,7 @@ public:
         // The input's peaks since the last call, after Input.
         const std::array input { inputL.exchange (0.0f, std::memory_order_relaxed), inputR.exchange (0.0f, std::memory_order_relaxed) };
         out ("input", input);
-        // 0 empty, 1 recording, 2 playing, 3 overdubbing; the loop's length in seconds; the rate.
+        // 0 empty, 1 recording, 2 playing, 3 overdubbing, 4 waiting for the threshold; the loop's length in seconds; the rate.
         const std::array state { static_cast<float> (looper.state()) };
         out ("state", state);
         const std::array length { static_cast<float> (looper.seconds()), static_cast<float> (looper.sampleRate()) };

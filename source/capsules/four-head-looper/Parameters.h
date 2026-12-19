@@ -2,7 +2,7 @@
 
 #include "../../params/Params.h"
 
-// Four Head Looper's parameters: every control on the v25 page, Input and Clear (ui/index.html) except the tempo
+// Four Head Looper's parameters: every control on the page (ui/index.html) except the tempo
 // box. The page sends and shows positions (0 to 1), so a percentage is 0 to 100 here and 0 to 1 in
 // the page's own table. F1 to F6, B1 to B3 and Type are one control each on the page and three
 // parameters here, one per mode (REV, DLY, SLIP), so each mode keeps its own settings.
@@ -72,6 +72,7 @@ inline constexpr params::FloatParameter modHead2Pan { "mod_head2_pan", "H2 Pan M
 inline constexpr params::FloatParameter modHead3Pan { "mod_head3_pan", "H3 Pan Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter modHead4Pan { "mod_head4_pan", "H4 Pan Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter inputLevel { "input_level", "Input", -24.0f, 24.0f, 0.0f, 1.0f, "dB", 1 };
+inline constexpr params::FloatParameter recThreshold { "rec_threshold", "Rec Threshold", -60.0f, 0.0f, -36.0f, 1.0f, "dB", 1 };
 
 inline constexpr params::SteppedParameter revRoute { "rev_route", "Rev Route", { "Input", "Both", "Loop" }, 3, 1, 1 };
 inline constexpr params::SteppedParameter revType { "rev_type", "Rev Type", { "Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer" }, 7, 3, 1 };
@@ -80,6 +81,7 @@ inline constexpr params::SteppedParameter dlyDiv { "dly_div", "Dly Division", { 
 inline constexpr params::SteppedParameter slipDirection { "slip_direction", "Slip Direction", { "Forward", "Both", "Reverse" }, 3, 0, 1 };
 inline constexpr params::SteppedParameter slipInterval { "slip_interval", "Slip Interval", { "Oct Dn", "Min 3rd", "Maj 3rd", "4th", "5th", "Oct Up", "Detune" }, 7, 4, 1 };
 inline constexpr params::SteppedParameter preMode { "pre_mode", "Mode", { "REV", "DLY", "SLIP" }, 3, 0, 1 };
+inline constexpr params::SteppedParameter recAuto { "rec_auto", "Rec Auto", { "Off", "Start", "Start + Stop" }, 3, 0, 1 };
 
 inline constexpr params::BoolParameter revWetOn { "rev_wet_on", "Rev Wet On", true, 1 };
 inline constexpr params::BoolParameter revFreeze { "rev_freeze", "Rev Freeze", false, 1 };
@@ -126,11 +128,11 @@ inline constexpr std::array floats {
     &modF6, &modHead1Pos, &modHead2Pos, &modHead3Pos, &modHead4Pos, &modHead1Size,
     &modHead2Size, &modHead3Size, &modHead4Size, &modHead1Pitch, &modHead2Pitch, &modHead3Pitch,
     &modHead4Pitch, &modHead1Vol, &modHead2Vol, &modHead3Vol, &modHead4Vol, &modHead1Pan,
-    &modHead2Pan, &modHead3Pan, &modHead4Pan, &inputLevel,
+    &modHead2Pan, &modHead3Pan, &modHead4Pan, &inputLevel, &recThreshold,
 };
 inline constexpr std::array stepped {
     &revRoute, &revType, &dlySync, &dlyDiv, &slipDirection, &slipInterval,
-    &preMode,
+    &preMode, &recAuto,
 };
 inline constexpr std::array bools {
     &revWetOn, &revFreeze, &dlyWetOn, &dlyHold, &slipWetOn, &slipHold,

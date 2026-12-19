@@ -55,7 +55,7 @@ in `source/library/rumination-lab/sound/`; `Effects.h` joins REV (Time
 Looper's Dattorro, `source/library/timelooper/`, run at its own 62,500 ticks a second), DLY and
 SLIP; all three always run. `Looper.h` has the loop (mono, up to 300 s, allocated in
 `prepare`, kept when the rate doesn't change) and its four heads; its opening comment says how
-REC, overdub, Clear, Loop and Trig behave. `Lorenz.h` is the four modulation sources, run in audio
+REC, overdub, Clear, Loop, Trig and Auto (recording that starts, and can end, by the input's level) behave. `Lorenz.h` is the four modulation sources, run in audio
 time; `Capsule::modulated` and `modulatedEffects` add them to the heads' controls and to F1 to F6
 every 32 samples. `Capacitors.h` is the four capacitors, which shape each head inside
 `Looper::play`. The Mark buttons are parameters with no DSP behind them yet. The loop's audio is not saved.

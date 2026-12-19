@@ -104,7 +104,7 @@ EXPORT ("looper_new") Looper* looperNew (double rate) { auto* b = new Looper; b-
 // Plays the heads, through the capacitors if there are any, and records inL.
 EXPORT ("looper_run") void looperRun (Looper* b, Capacitors* capacitors, int n)
 {
-    Looper::Settings now { isOn (0), isOn (1), {} };
+    Looper::Settings now { isOn (0), isOn (1) };
     for (int h = 0; h < Looper::headCount; ++h)
     {
         const auto at = 2 + 7 * h;
@@ -116,7 +116,7 @@ EXPORT ("looper_run") void looperRun (Looper* b, Capacitors* capacitors, int n)
         if (capacitors != nullptr)
             capacitors->listen (inL[i]);
         const auto out = b->play ([&] (std::size_t h, float sample, bool round) { return capacitors != nullptr ? capacitors->process (h, sample, round) : sample; });
-        b->record (inL[i]);
+        b->record (inL[i], std::abs (inL[i]));
         outL[i] = out.left;
         outR[i] = out.right;
         extra[i] = capacitors != nullptr ? capacitors->takeSend() : 0.0f;
