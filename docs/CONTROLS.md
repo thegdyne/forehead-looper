@@ -88,7 +88,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Slip Direction | `slip_direction` | Steps | Forward, Both, Reverse | Forward |
 | Slip Interval | `slip_interval` | Steps | Oct Dn, Min 3rd, Maj 3rd, 4th, 5th, Oct Up, Detune | Oct Up |
 | Mode | `pre_mode` | Steps | REV, DLY, SLIP | REV |
-| Rec Auto | `rec_auto` | Steps | Off, Start, Start + Stop | Off |
+| Rec Mode | `rec_auto` | Steps | Manual, Auto Start, Auto Start + Stop | Manual |
 | Rev Wet On | `rev_wet_on` | Switch | Off, On | On |
 | Rev Freeze | `rev_freeze` | Switch | Off, On | Off |
 | Dly Wet On | `dly_wet_on` | Switch | Off, On | On |

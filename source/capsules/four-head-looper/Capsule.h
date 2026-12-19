@@ -163,7 +163,11 @@ public:
                 const auto seconds = std::min (modulationSamples, samples - i) / rate;
                 capacitors.advance (seconds, settings.capacitors, lorenz);
                 lorenz.advance (seconds, settings.lorenzSpeed, rho());
-                const auto moved = modulated (settings);
+                auto moved = modulated (settings);
+                // Rec Mode stays as it was when the recording began, until that is a loop.
+                if (looper.state() == Looper::State::recording)
+                    moved.automatic = recMode;
+                recMode = moved.automatic;
                 looper.update (moved);
                 aimSends (settings, moved);
                 effects.set (modulatedEffects (settings));
@@ -369,6 +373,7 @@ private:
     };
 
     Looper looper;
+    Looper::Auto recMode = Looper::Auto::off;
     std::array<Send, Looper::headCount> sends {};
     Lorenz lorenz;
     Effects effects;

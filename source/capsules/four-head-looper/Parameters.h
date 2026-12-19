@@ -85,7 +85,7 @@ inline constexpr params::SteppedParameter dlyDiv { "dly_div", "Dly Division", { 
 inline constexpr params::SteppedParameter slipDirection { "slip_direction", "Slip Direction", { "Forward", "Both", "Reverse" }, 3, 0, 1 };
 inline constexpr params::SteppedParameter slipInterval { "slip_interval", "Slip Interval", { "Oct Dn", "Min 3rd", "Maj 3rd", "4th", "5th", "Oct Up", "Detune" }, 7, 5, 1 };
 inline constexpr params::SteppedParameter preMode { "pre_mode", "Mode", { "REV", "DLY", "SLIP" }, 3, 0, 1 };
-inline constexpr params::SteppedParameter recAuto { "rec_auto", "Rec Auto", { "Off", "Start", "Start + Stop" }, 3, 0, 1 };
+inline constexpr params::SteppedParameter recAuto { "rec_auto", "Rec Mode", { "Manual", "Auto Start", "Auto Start + Stop" }, 3, 0, 1 };
 
 inline constexpr params::BoolParameter revWetOn { "rev_wet_on", "Rev Wet On", true, 1 };
 inline constexpr params::BoolParameter revFreeze { "rev_freeze", "Rev Freeze", false, 1 };

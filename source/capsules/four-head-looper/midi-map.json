@@ -80,7 +80,7 @@
     {"id": "slip_direction", "name": "Slip Direction", "kind": "choice", "cc": null, "options": ["Forward", "Both", "Reverse"], "values": "pedal"},
     {"id": "slip_interval", "name": "Slip Interval", "kind": "choice", "cc": null, "options": ["Oct Dn", "Min 3rd", "Maj 3rd", "4th", "5th", "Oct Up", "Detune"], "values": "pedal"},
     {"id": "pre_mode", "name": "Mode", "kind": "choice", "cc": 66, "options": ["REV", "DLY", "SLIP"], "values": "pedal"},
-    {"id": "rec_auto", "name": "Rec Auto", "kind": "choice", "cc": null, "options": ["Off", "Start", "Start + Stop"], "values": "pedal"},
+    {"id": "rec_auto", "name": "Rec Mode", "kind": "choice", "cc": null, "options": ["Manual", "Auto Start", "Auto Start + Stop"], "values": "pedal"},
     {"id": "rev_wet_on", "name": "Rev Wet On", "kind": "toggle", "cc": 77},
     {"id": "rev_freeze", "name": "Rev Freeze", "kind": "toggle", "cc": 105},
     {"id": "dly_wet_on", "name": "Dly Wet On", "kind": "toggle", "cc": null},

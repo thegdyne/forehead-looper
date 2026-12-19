@@ -384,6 +384,16 @@ TEST_CASE ("Looper: Auto waits for the threshold, and keeps the moment before it
     CHECK (rig.live()["state"][0] == 0.0f);
 }
 
+TEST_CASE ("Looper: Rec Mode can't change during a recording", "[capsule][looper]")
+{
+    Rig rig;
+    rig.settings.loop.record = true;
+    rig.run (9600, [] (int n) { return sine (n); });
+    rig.settings.loop.automatic = capsule::Looper::Auto::startStop;
+    rig.quiet (120000);   // longer than the quiet that ends an automatic one
+    CHECK (rig.live()["state"][0] == 1.0f);
+}
+
 TEST_CASE ("Looper: Auto start and stop ends the loop where the sound did, and Clear waits for the next", "[capsule][looper]")
 {
     Rig rig;
