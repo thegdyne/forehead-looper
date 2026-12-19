@@ -78,8 +78,9 @@ def burn_map(scene, look, words, path):
     to_edge = np.maximum(np.minimum(width / 2 - x[None, :], height / 2 - y[:, None]), 0)
     pixels = np.ones((rows, columns, 4), dtype=np.float32)
     pixels[:, :, 0] = blurred(name, 0.0022)
-    pixels[:, :, 1] = np.clip(blurred(name, 0.010) * 1.1 + blurred(name, 0.030) * 0.55, 0, 1)
-    pixels[:, :, 2] = np.exp(-to_edge / 0.018)
+    reach = look["scorch_reach"] / 100
+    pixels[:, :, 1] = 1 - np.exp(-2.5 * blurred(name, reach / 3) - 2.2 * blurred(name, reach))
+    pixels[:, :, 2] = np.exp(-to_edge / reach)
     lib.write_rgba(path, pixels)
     return width, height
 
@@ -93,7 +94,12 @@ def burnt_wood(look, path, full, tall):
     wood, rough, normal = (shader.inputs[k].links[0].from_socket for k in ("Base Color", "Roughness", "Normal"))
 
     place = n.add("ShaderNodeNewGeometry").outputs["Position"]
-    spot = n.add("ShaderNodeMapping", {"Vector": place, "Scale": (1 / full, 1 / tall, 1), "Location": (0.5, 0.5, 0)}).outputs["Vector"]
+    # The iron's edge wanders: the burn is looked up a little off from where it is.
+    wander = n.add("ShaderNodeTexNoise", {"Vector": place, "Scale": 28.0, "Detail": 4.0, "Roughness": 0.6}).outputs["Color"]
+    off = n.add("ShaderNodeVectorMath", {0: wander, 1: (0.5, 0.5, 0.5)}, operation="SUBTRACT").outputs["Vector"]
+    off = n.add("ShaderNodeVectorMath", {0: off, 1: (look["raggedness"] / 25,) * 3}, operation="MULTIPLY").outputs["Vector"]
+    moved = n.add("ShaderNodeVectorMath", {0: place, 1: off}, operation="ADD").outputs["Vector"]
+    spot = n.add("ShaderNodeMapping", {"Vector": moved, "Scale": (1 / full, 1 / tall, 1), "Location": (0.5, 0.5, 0)}).outputs["Vector"]
     picture = bpy.data.images.load(path, check_existing=False)
     picture.colorspace_settings.name = "Non-Color"
     texture = n.add("ShaderNodeTexImage", {"Vector": spot}, image=picture, interpolation="Cubic", extension="EXTEND")
@@ -102,10 +108,16 @@ def burnt_wood(look, path, full, tall):
     # Heat doesn't spread evenly, and runs a little along the grain.
     uneven = n.span(n.noise(n.stretch(place, (14, 34, 1)), 1.0, 5.0, 0.65), 0.32, 0.68, 0.45, 1.15)
     crust = n.noise(place, 70.0, 4.0, 0.7)
-    scorch, char = lib.srgb(look["scorch"]), lib.srgb(look["char"])
-    colour = n.blend(n.maths("MULTIPLY", n.maths("MULTIPLY", burn["Blue"], uneven), look["edge_scorch"]), wood, scorch)
-    colour = n.blend(n.maths("MULTIPLY", n.maths("MULTIPLY", burn["Green"], uneven), look["scorch_amount"]), colour, scorch)
-    colour = n.blend(burn["Red"], colour, n.blend(n.span(crust, 0.45, 0.75), char, [c * 2.2 for c in char[:3]] + [1]))
+    # Toasted at the outside, darker towards the iron, then charred where it touched.
+    toast, scorch, char = (lib.srgb(look[k]) for k in ("toast", "scorch", "char"))
+    colour = wood
+    for heat, amount in ((burn["Blue"], look["edge_scorch"]), (burn["Green"], look["scorch_amount"])):
+        heat = n.maths("MULTIPLY", n.maths("MULTIPLY", heat, uneven), amount)
+        colour = n.blend(n.span(heat, 0.05, 0.60), colour, toast)
+        colour = n.blend(n.span(heat, 0.45, 1.0, 0.0, 0.9), colour, scorch)
+    # Lighter where the iron didn't press as hard.
+    pressed = n.span(n.noise(place, 16.0, 3.0), 0.35, 0.55, 0.72, 1.0)
+    colour = n.blend(n.maths("MULTIPLY", burn["Red"], pressed), colour, n.blend(n.span(crust, 0.45, 0.75), char, [c * 2.2 for c in char[:3]] + [1]))
 
     sunk = n.maths("MULTIPLY", burn["Red"], n.span(crust, 0.2, 0.8, -1.1, -0.8))
     n.tree.links.new(colour, shader.inputs["Base Color"])
