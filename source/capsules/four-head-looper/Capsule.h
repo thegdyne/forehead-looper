@@ -41,6 +41,7 @@ struct Settings
     std::array<float, Looper::headCount> sends { 1.0f, 1.0f, 1.0f, 1.0f };   // each head to the effects, 0 to 1
     std::array<bool, Looper::headCount> mutes {};
     std::array<bool, Looper::headCount> marks {};   // Mark 2 to 4, pressed; head 1 has none
+    float markSeconds = 1.5f;                       // how much a mark takes
     Effects::Settings effects;
     std::array<float, Effects::faderCount> faderModulation {};   // of the mode that is on
     Capacitors::Settings capacitors;
@@ -126,6 +127,7 @@ public:
             { get (head1Send) / 127.0f, get (head2Send) / 127.0f, get (head3Send) / 127.0f, get (head4Send) / 127.0f },
             { isOn (head1Mute), isOn (head2Mute), isOn (head3Mute), isOn (head4Mute) },
             { false, isOn (markHead2), isOn (markHead3), isOn (markHead4) },
+            get (markTime) / 1000.0f,
             fx,
             { amount (modF1), amount (modF2), amount (modF3), amount (modF4), amount (modF5), amount (modF6) },
             { { isOn (capTrig1), isOn (capTrig2), isOn (capTrig3), isOn (capTrig4) }, isOn (capReset), get (capMix) / 100.0f }
@@ -292,7 +294,6 @@ public:
 
 private:
     static constexpr int modulationSamples = 32;
-    static constexpr double markSeconds = 1.5;
 
     // F1 to F6 in each mode.
     static constexpr std::array<std::array<const params::FloatParameter*, Effects::faderCount>, Effects::modeCount> faders { {
@@ -391,7 +392,7 @@ private:
             }
             if (mark.at >= 0.0 && state != Looper::State::recording)
             {
-                place (mark, total);
+                place (mark, total, settings.markSeconds);
                 mark.at = -1.0;
             }
         }
@@ -406,9 +407,9 @@ private:
 
     // Position and Size, the other way round from the Looper (setWindow), for a window ending at
     // the mark. Half the loop at most.
-    void place (Mark& mark, double total) const noexcept
+    void place (Mark& mark, double total, double seconds) const noexcept
     {
-        const auto window = std::min (markSeconds * rate, 0.5 * total);
+        const auto window = std::min (seconds * rate, 0.5 * total);
         const auto start = std::clamp (mark.at - window, 0.0, total - window);
         const auto smallest = std::min (0.5, Looper::minWindow / total), part = window / total;
         mark.position = static_cast<float> (100.0 * start / (total - window));
