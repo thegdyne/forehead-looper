@@ -1579,6 +1579,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // OLED Waveform Render
   const canvas = document.getElementById("waveCanvas"), ctx = canvas.getContext("2d"), stageBadge = document.getElementById("stageBadge");
+  // A mark pressed during the recording, shown where its head will loop once the recording stops.
+  // As in Capsule::place: it ends at the press, and is half the loop at most.
+  const markedAt = [-1, -1, -1, -1], markFlash = [0, 0, 0, 0];
+  function drawMark(h, W) {
+    const len = Math.min(paramMap.get("mark_time").getScaledValue() / 1000, recordedSec / 2);
+    const start = Math.max(0, Math.min(recordedSec - len, markedAt[h] - len));
+    const x1 = start / recordedSec * W, x2 = (start + len) / recordedSec * W, yb = 8 + h * 32, width = Math.max(4, x2 - x1);
+    const flash = Math.max(0, 1 - (performance.now() - markFlash[h]) / 500);
+    ctx.fillStyle = HEAD_COLORS[h];
+    ctx.globalAlpha = 0.25; ctx.fillRect(x1, yb, width, 26);
+    const bw = W / wavePeaks.length;
+    for (let i = 0; i < wavePeaks.length; i++) {
+      const x = i * bw, ph = Math.max(0.5, wavePeaks[i] * 11);
+      ctx.globalAlpha = x + bw > x1 && x < x2 ? 0.8 : 0.16;
+      ctx.fillRect(x, yb + 13 - ph, Math.max(1, bw - 0.5), ph * 2);
+    }
+    ctx.globalAlpha = 1; ctx.strokeStyle = HEAD_COLORS[h]; ctx.lineWidth = 2;
+    ctx.strokeRect(x1, yb, width, 26);
+    ctx.font = "bold 10px ui-monospace, monospace";
+    const after = x1 + width + 52 < W;
+    ctx.textAlign = after ? "left" : "right";
+    ctx.fillText(`MARK ${h + 1}`, after ? x1 + width + 6 : x1 - 6, yb + 17);
+    if (flash > 0) { ctx.globalAlpha = flash * 0.8; ctx.fillStyle = "#ffffff"; ctx.fillRect(x1, yb, width, 26); }
+    ctx.globalAlpha = 1;
+  }
+
   function draw() {
     showHeadsOff();
     const W = canvas.width, H = canvas.height;
@@ -1595,7 +1621,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const w = getHeadWindow(h), col = HEAD_COLORS[h];
       const bLvl = burstLevel[h];
       const isModded = (modAtt.get(`head${h+1}_pos`) !== 0) || (modAtt.get(`head${h+1}_size`) !== 0) || (bLvl > 0.005);
-      if (headIsOn(h)) {   // a head that is off has no box
+      if (loopState === 1 && markedAt[h] >= 0 && recordedSec > 0.01) drawMark(h, W);
+      else if (headIsOn(h)) {   // a head that is off has no box
         const bx1 = wb.start * W, bx2 = wb.end * W;
         const x1 = w.start * W, x2 = w.end * W, yb = 8 + h * 32;
         if (isModded) {
@@ -1788,6 +1815,10 @@ document.addEventListener("DOMContentLoaded", () => {
         updateModeReadout();
       }
       marks.forEach((m, i) => m.classList.toggle("active", live.marks[i + 1] > 0.5));
+      live.markedAt.forEach((at, h) => {
+        if (at >= 0 && at !== markedAt[h]) markFlash[h] = performance.now();   // it has just been pressed
+        markedAt[h] = at;
+      });
       [recordedSec, sampleRate] = live.length;
       live.heads.forEach((at, h) => { phases[h] = at; headPlaying[h] = live.playing[h] > 0.5; });
       if (changed.includes("wave")) wavePeaks.set(live.wave);

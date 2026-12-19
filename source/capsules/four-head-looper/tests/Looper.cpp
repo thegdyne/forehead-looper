@@ -398,9 +398,12 @@ TEST_CASE ("Looper: Mark sets its head to loop the moment before it, once there 
     take();
     CHECK (moves.empty());
     CHECK (rig.live()["marks"][1] == 1.0f);
+    CHECK (rig.live()["markedAt"][1] * rig.live()["length"][1] == Catch::Approx (144100.0f).margin (100.0));
+    CHECK (rig.live()["markedAt"][2] == -1.0f);
 
     rig.settings.loop.record = false;
     rig.quiet (100);
+    CHECK (rig.live()["markedAt"][1] == -1.0f);
     take();
     REQUIRE (moves.size() == 4);
     CHECK (moves["head2_vol"] == 50.0f);

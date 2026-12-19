@@ -7,6 +7,8 @@
 - **See which heads are on:** each head has a Loop button, lit in its own colour, in place of the
   small light. A head that is off is dim and has no box on the screen. Mute lights red.
 - **Head 2 is green,** so it no longer looks like modulation, which is light blue.
+- **See your marks:** press Mark during a recording and its box appears on the screen straight away,
+  around the moment it will loop.
 
 ## 1.0.0
 

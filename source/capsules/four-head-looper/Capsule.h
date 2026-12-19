@@ -277,6 +277,11 @@ public:
         for (std::size_t h = 0; h < marked.size(); ++h)
             marked[h] = shownMark[h].load (std::memory_order_relaxed) ? 1.0f : 0.0f;
         out ("marks", marked);
+        // During the recording, where each mark was pressed, in seconds; -1 for none.
+        std::array<float, Looper::headCount> markedAt {};
+        for (std::size_t h = 0; h < markedAt.size(); ++h)
+            markedAt[h] = shownMarkAt[h].load (std::memory_order_relaxed);
+        out ("markedAt", markedAt);
         // The capacitors: charge and burst, each 0 to 1, and for each head how far its position,
         // size, pitch and pan are thrown. Then the attractor's rho, and where it is: x, y, z.
         const auto send = [&] (const char* name, const auto& values) {
@@ -392,6 +397,7 @@ private:
                 mark.at = -1.0;
                 mark.moves = false;
                 shownMark[h].store (false, std::memory_order_relaxed);
+                shownMarkAt[h].store (-1.0f, std::memory_order_relaxed);
                 continue;
             }
             if (pressed)
@@ -404,6 +410,7 @@ private:
                 place (mark, total, settings.markSeconds);
                 mark.at = -1.0;
             }
+            shownMarkAt[h].store (mark.at >= 0.0 ? static_cast<float> (mark.at / rate) : -1.0f, std::memory_order_relaxed);
         }
     }
 
@@ -465,6 +472,7 @@ private:
     Looper looper;
     std::array<Mark, Looper::headCount> marks {};
     std::array<std::atomic<bool>, Looper::headCount> shownMark {};
+    std::array<std::atomic<float>, Looper::headCount> shownMarkAt { -1.0f, -1.0f, -1.0f, -1.0f };
     Looper::Auto recMode = Looper::Auto::off;
     std::array<Send, Looper::headCount> sends {};
     Lorenz lorenz;

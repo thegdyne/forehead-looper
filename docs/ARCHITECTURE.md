@@ -60,7 +60,8 @@ REC, overdub, Clear, Loop, Trig and Auto (recording that starts, and can end, by
 time; `Capsule::modulated` and `modulatedEffects` add them to the heads' controls and to F1 to F6
 every 32 samples. `Capacitors.h` is the four capacitors, which shape each head inside
 `Looper::play`. Mark 2 to 4 (`Capsule::followMarks`) set their head's Position, Size, Vol and Loop to
-loop what came just before the press, Mark Length long, as soon as there is a loop. The loop's audio is not saved.
+loop what came just before the press, Mark Length long, as soon as there is a loop. Until then
+the page draws each mark where it was pressed (`markedAt`). The loop's audio is not saved.
 
 ## MIDI
 
