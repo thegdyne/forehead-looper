@@ -35,16 +35,16 @@ WebView2, which Windows 11 includes.
 From the [latest release](https://github.com/thegdyne/forehead-looper/releases/latest):
 
 - **Ubuntu and Mint:** install the `.deb`, which has the standalone app and the VST3:
-  `sudo apt install ./forehead-looper_1.0.0_amd64.deb`
+  `sudo apt install ./forehead-looper_1.1.0_amd64.deb`
 - **Other systems:** unpack the VST3 into `~/.vst3`:
-  `mkdir -p ~/.vst3 && tar -xzf forehead-looper-1.0.0-vst3-linux.tar.gz -C ~/.vst3`.
+  `mkdir -p ~/.vst3 && tar -xzf forehead-looper-1.1.0-vst3-linux.tar.gz -C ~/.vst3`.
   The window needs WebKitGTK 4.1 (`webkit2gtk4.1` on Fedora).
 
 ## Start
 
 1. Put it on a track with sound coming in.
 2. Press **REC**, play, then press it again (**SET LOOP**). Head 1 plays the loop straight away.
-3. Press a head's dot, beside its Pos knob, to start it looping.
+3. Press a head's **LOOP** button to start it looping. A head that is off is dim.
 4. Turn its **Size** down to just right of noon for a short piece of the loop, and move **Pos** to
    choose which piece. Left of noon plays backwards.
 
@@ -55,6 +55,9 @@ From the [latest release](https://github.com/thegdyne/forehead-looper/releases/l
   waits for.
 - **Mark 2, 3, 4:** press just after something you like. That head loops the moment before your
   press, as soon as there is a loop. **Mark length** sets how much it takes.
+- **Overdub fade:** while you overdub, how much of the loop each pass takes away. Off, layers add up.
+- **Input mute,** beside the input level: the loop plays on.
+- **FINE:** while it is held, the knobs on your MIDI controller move 12 times less.
 - **FX**, beside each head's Pan: how much of that head goes to the effects.
 - **Monitor Balance:** what you hear, from your live playing to the loop. In the middle both are at
   full level. If the plugin is on a send, set it to LOOP ONLY, or you will hear your live sound
@@ -65,8 +68,8 @@ From the [latest release](https://github.com/thegdyne/forehead-looper/releases/l
 - **SLIP** adds a copy of the sound at an interval. Octaves stay in key; the other intervals are
   fixed, so they may not.
 
-Hold Shift while dragging for fine control, and double-click to reset. Right-click a control to
-learn a MIDI CC. Every control: [docs/CONTROLS.md](docs/CONTROLS.md).
+Hold Shift while dragging for fine control, and double-click to reset. Double-click a control's
+name or number to type a value. Right-click a control to learn a MIDI CC. Every control: [docs/CONTROLS.md](docs/CONTROLS.md).
 
 The loop's audio isn't saved with your project, only the settings.
 
