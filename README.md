@@ -4,7 +4,7 @@ A looper with four playback heads, by Rumination Lab. Record one loop, then let 
 at once, each from its own place, at its own length, speed and direction. A Lorenz attractor can
 push them about.
 
-For macOS (AU and VST3) and Linux (VST3 and a standalone app). Free and open source.
+For macOS (AU and VST3), Windows and Linux (VST3 and a standalone app). Free and open source.
 
 ## Install
 
@@ -18,6 +18,17 @@ curl -fsSL https://raw.githubusercontent.com/thegdyne/forehead-looper/main/scrip
 
 It installs the AU and the VST3 for you only, with no password. The plugin isn't signed by Apple. If
 you download the zip with a browser instead, macOS will block it until you clear that.
+
+### Windows 10 or 11, 64-bit
+
+1. Download the Windows zip from the
+   [latest release](https://github.com/thegdyne/forehead-looper/releases/latest). Right-click it,
+   Properties, tick Unblock, then extract it.
+2. Copy `ForeHead Looper.vst3` into `C:\Program Files\Common Files\VST3` and rescan in your DAW, or
+   run `ForeHead Looper.exe` on its own.
+
+It isn't signed. If Windows warns you, press More info, then Run anyway. The window needs Microsoft's
+WebView2, which Windows 11 includes.
 
 ### Linux (x86_64, glibc 2.38 or newer: Ubuntu 24.04, Mint 22, Fedora 40)
 
@@ -65,6 +76,7 @@ It is a JUCE plugin made from [Pamplejuce](https://github.com/sudara/pamplejuce)
 
 - macOS: `scripts/build-local.sh` builds and installs the AU and the VST3, and validates the AU.
 - Linux: [docs/LINUX.md](docs/LINUX.md).
+- Windows: `.github/workflows/windows.yml` has the steps.
 - How the code works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Contributing:
   [CONTRIBUTING.md](CONTRIBUTING.md).
 

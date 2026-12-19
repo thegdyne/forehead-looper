@@ -12,7 +12,8 @@ First release.
 - **Effects:** reverb, ping-pong delay or slip harmoniser.
 - **Movement:** a Lorenz attractor can move the heads and the effects, and a capacitor on each head
   charges as it plays and fires bursts.
-- **MIDI:** a default CC map, and MIDI learn on every control.
+- **MIDI:** a default CC for nearly every control, and MIDI learn.
+- **Windows** is new and lightly tested: please report what you find.
 - The loop's audio isn't saved with the project. Its settings and MIDI mappings are.
 
 Parameter IDs are final from this release.
