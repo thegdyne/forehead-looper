@@ -277,11 +277,14 @@
           <div class="section-label" style="margin-top:14px;"><span id="typeLabelTitle">Reverb Type</span></div>
           <div data-param="rev_type" style="position:relative;" id="typeDetentRow"></div>
 
-          <div class="sub-strip">
-            <span style="font-size:9px;color:var(--cream-dim);">IN</span>
+          <div class="section-label" style="margin-top:auto;">
+            <span>Monitor Balance</span>
+            <span id="xfReadout" style="color:var(--cyan);font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;">EVEN</span>
+          </div>
+          <div class="sub-strip" style="margin-top:0;padding-top:8px;">
+            <span style="font-size:9px;color:var(--cream-dim);">LIVE</span>
             <div class="xfader-ctrl" id="xfWrap" data-param="mix"></div>
-            <span style="font-size:9px;color:var(--cream-dim);">BUF</span>
-            <span id="xfReadout" style="width:36px;text-align:right;font-family:ui-monospace,monospace;font-size:10px;font-variant-numeric:tabular-nums;">100%</span>
+            <span style="font-size:9px;color:var(--cream-dim);">LOOP</span>
           </div>
         </div>
 
@@ -470,8 +473,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // Detented Algorithm / Division Type Selector
     { id: "rev_type", name: "Type", slot: "det", type: "stepped", labels: REV_TYPES, min: 0, max: 6, def: 3, unit: "", kind: "choice", cc: 106 },
 
-    // Master Dry/Wet Crossfader F9
-    { id: "mix", name: "In/Buf", slot: "f9", type: "float", min: 0.0, max: 1.0, def: 1.0, unit: "%", kind: "continuous", cc: 107 },
+    // Monitor Balance F9: the live input against the loop
+    { id: "mix", name: "Monitor Balance", slot: "f9", type: "float", min: 0.0, max: 1.0, def: 0.5, unit: "%", kind: "continuous", cc: 107 },
 
     // Input level (shown in the plugin) and Clear: no CC until one is learned
     { id: "input_level", name: "Input", slot: "in", type: "float", min: -24, max: 24, def: 0, unit: "dB", kind: "continuous", cc: null },
@@ -1109,8 +1112,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Dominant wet blend in DLY and SLIP modes at 100%
         const dlyDryScale = 1 - preModeFade * 0.88 * Math.min(1, dlyWetAmt) - slipFade * 0.88 * Math.min(1, slipWetAmt);
-        const dryMix = dry * (1 - masterMix) * dlyDryScale;
-        const loopMixScale = masterMix * dlyDryScale;
+        const dryMix = dry * Math.min(1, 2 * (1 - masterMix)) * dlyDryScale;
+        const loopMixScale = Math.min(1, 2 * masterMix) * dlyDryScale;
         outL[i] = Math.max(-0.98, Math.min(0.98, dryMix + loopL * loopMixScale + effWetL));
         outR[i] = Math.max(-0.98, Math.min(0.98, dryMix + loopR * loopMixScale + effWetR));
       }
@@ -1449,7 +1452,12 @@ document.addEventListener("DOMContentLoaded", () => {
   // Crossfader F9
   const xfState = paramMap.get("mix"), xfReadout = document.getElementById("xfReadout");
   Lab.crossfader(document.getElementById("xfWrap"), xfState, { badge: "CC 107", reset: () => resetParam("mix") });
-  const renderXf = () => { xfReadout.textContent = Math.round(xfState.getNormalisedValue() * 100) + "%"; };
+  document.getElementById("xfWrap").title = "What you hear: your live playing, the loop, or both at full level in the middle. The effects are added on top, and recording isn't changed. Hold Shift for fine control, double-click for the middle";
+  // How far it is from the middle. A CC has no exact centre: 64 of 127 counts as even.
+  const renderXf = () => {
+    const off = xfState.getNormalisedValue() * 2 - 1, side = off < 0 ? "LIVE" : "LOOP", amount = Math.round(Math.abs(off) * 100);
+    xfReadout.textContent = Math.abs(off) < 0.01 ? "EVEN" : amount === 100 ? `${side} ONLY` : `${side} ${amount}%`;
+  };
   renderXf(); xfState.valueChangedEvent.addListener(renderXf);
 
   // OLED HUD

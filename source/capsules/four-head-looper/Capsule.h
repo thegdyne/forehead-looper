@@ -11,8 +11,8 @@
 #include <type_traits>
 
 // Four Head Looper. Input level, the loop and its four heads (Looper.h), the effects (Effects.h),
-// the Lorenz modulation of the heads and of F1 to F6 (Lorenz.h), and the In/Buf mix. The effects
-// hear the input and the loop, are added on top of the mix, and are recorded into the loop with
+// the Lorenz modulation of the heads and of F1 to F6 (Lorenz.h), and Monitor Balance. The effects
+// hear the input and the loop, are added on top of it, and are recorded into the loop with
 // the input. Each head has its own send to the effects and a capacitor (Capacitors.h). The page
 // (ui/index.html) is the v25 mock-up with an input meter. Its Mark buttons do nothing yet.
 namespace capsule
@@ -32,7 +32,7 @@ struct HeadModulation
 struct Settings
 {
     float inputDb = 0.0f;
-    float mix = 1.0f;   // 0 input, 1 loop
+    float mix = 1.0f;   // Monitor Balance: 0 input, 0.5 both at full level, 1 loop
     Looper::Settings loop;
     float lorenzSpeed = 0.85f;
     std::array<HeadModulation, Looper::headCount> modulation {};
@@ -192,9 +192,11 @@ public:
             });
             const auto [wet, recorded, dry] = effects.process ({ l, r }, sent, burst);
             looper.record (mono + 0.5f * (recorded.left + recorded.right), std::max (std::abs (l), std::abs (r)));
+            // Each half of Monitor Balance only turns the other side down.
+            const auto hearInput = std::min (1.0f, 2.0f * (1.0f - mix)), hearLoop = std::min (1.0f, 2.0f * mix);
             // DLY and SLIP turn down only what is sent to them: the rest of a head stays up.
-            left[i] = dry * (l * (1.0f - mix) + sent.left * mix) + (loop.left - sent.left) * mix + wet.left;
-            right[i] = dry * (r * (1.0f - mix) + sent.right * mix) + (loop.right - sent.right) * mix + wet.right;
+            left[i] = dry * (l * hearInput + sent.left * hearLoop) + (loop.left - sent.left) * hearLoop + wet.left;
+            right[i] = dry * (r * hearInput + sent.right * hearLoop) + (loop.right - sent.right) * hearLoop + wet.right;
         }
         looper.publish();
         const auto position = lorenz.position();

@@ -81,7 +81,7 @@ TEST_CASE ("Looper: REC records the input, and REC again plays it back round and
     Rig rig;
     rig.settings.loop.record = true;
     rig.run (9600, ramp);
-    CHECK (biggest (rig.out) == 0.0f);   // In/Buf is at Buf, and there is no loop yet
+    CHECK (biggest (rig.out) == 0.0f);   // Monitor Balance is at Loop, and there is no loop yet
     rig.settings.loop.record = false;
     rig.quiet (9600 * 3);
     // After the first millisecond's fade, every sample is the one recorded, on every pass, up to

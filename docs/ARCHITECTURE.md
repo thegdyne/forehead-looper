@@ -48,7 +48,8 @@ optional `notSaved` list (a record button, triggers) are neither saved nor loade
 ## Four Head Looper
 
 `Capsule::process`: Input (-24 to +24 dB), then the meter's peaks, then the loop, then the
-effects, which hear the input and the loop, then In/Buf between the input and the loop with the
+effects, which hear the input and the loop, then Monitor Balance between the input and the loop
+(both at full level in the middle, each side turning only the other down) with the
 effects added on top. What is recorded is the input plus REV or
 SLIP; DLY is left out, because it hears the loop again as it plays. The sound blocks are
 in `source/library/rumination-lab/sound/`; `Effects.h` joins REV (Time

@@ -46,7 +46,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H2 Vol | `head2_vol` | Knob | 0 to 100 % | 85 % |
 | H3 Vol | `head3_vol` | Knob | 0 to 100 % | 85 % |
 | H4 Vol | `head4_vol` | Knob | 0 to 100 % | 85 % |
-| In/Buf | `mix` | Knob | 0 to 100 % | 100 % |
+| Monitor Balance | `mix` | Knob | 0 to 100 % | 50 % |
 | Lorenz Speed | `lorenz_speed` | Knob | 0.1 to 4 x | 0.9 x |
 | Capacitor Mix | `cap_mix` | Knob | 0 to 100 % | 100 % |
 | F1 Mod | `mod_f1` | Knob | -100 to 100 % | 0 % |

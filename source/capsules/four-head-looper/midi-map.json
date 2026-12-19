@@ -38,7 +38,7 @@
     {"id": "head2_vol", "name": "H2 Vol", "kind": "continuous", "cc": 31},
     {"id": "head3_vol", "name": "H3 Vol", "kind": "continuous", "cc": 32},
     {"id": "head4_vol", "name": "H4 Vol", "kind": "continuous", "cc": 34},
-    {"id": "mix", "name": "In/Buf", "kind": "continuous", "cc": 107},
+    {"id": "mix", "name": "Monitor Balance", "kind": "continuous", "cc": 107},
     {"id": "lorenz_speed", "name": "Lorenz Speed", "kind": "continuous", "cc": null},
     {"id": "cap_mix", "name": "Capacitor Mix", "kind": "continuous", "cc": null},
     {"id": "mod_f1", "name": "F1 Mod", "kind": "continuous", "cc": null},
