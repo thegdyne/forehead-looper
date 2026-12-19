@@ -138,9 +138,9 @@
   .mute-btn.fired { background: radial-gradient(ellipse 70% 120% at 50% 45%, #ff9a86, #e23a22 60%, #a51f0f) !important; color: #fff; border-color: #ff9a86; box-shadow: 0 0 10px rgba(255,60,40,0.7); }
   .loop-btn { color: var(--head); border: 1px solid var(--head); font-weight: 600; }
   .loop-btn.fired { background: var(--head) !important; color: #1b1208; border-color: var(--head); box-shadow: 0 0 10px var(--head); }
-  /* A head you can't hear is dim, but for its Loop and Mute, which say why. */
+  /* A head that is off is dim, but for its Loop and Mute. A muted one isn't: its Mute is red. */
   .head-part .ctrl-main, .head-part .att-wrap, .head-part .pan-att-lbl { transition: opacity 0.12s; }
-  .head-part.silent .ctrl-main, .head-part.silent .att-wrap, .head-part.silent .pan-att-lbl { opacity: 0.5; }
+  .head-part.off .ctrl-main, .head-part.off .att-wrap, .head-part.off .pan-att-lbl { opacity: 0.5; }
   #btnClear, .mute-btn { background: linear-gradient(180deg, #a98b55, #7d6235); color: #1b1208; border-color: #c9a868; text-shadow: none; font-weight: 600; }
   .head-reset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
   .reset-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
@@ -1296,13 +1296,13 @@ document.addEventListener("DOMContentLoaded", () => {
     return b;
   }
 
-  // Everything on the panel that belongs to each head, which dims while the head is silent
+  // Everything on the panel that belongs to each head, which dims while the head is off
   const headParts = [[], [], [], []];
   function ownedBy(h, el) { el.classList.add("head-part"); headParts[h].push(el); }
-  function showSilentHeads() {
+  function showHeadsOff() {
     headParts.forEach((parts, h) => {
-      const heard = (loopEnabled[h] || headPlaying[h]) && paramMap.get(`head${h + 1}_mute`).getNormalisedValue() <= 0.5;
-      parts.forEach(el => el.classList.toggle("silent", !heard));
+      const on = loopEnabled[h] || headPlaying[h];
+      parts.forEach(el => el.classList.toggle("off", !on));
     });
   }
 
@@ -1579,7 +1579,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // OLED Waveform Render
   const canvas = document.getElementById("waveCanvas"), ctx = canvas.getContext("2d"), stageBadge = document.getElementById("stageBadge");
   function draw() {
-    showSilentHeads();
+    showHeadsOff();
     const W = canvas.width, H = canvas.height;
     ctx.fillStyle = "#14140f"; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = "rgba(235,220,190,0.16)";
