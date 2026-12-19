@@ -120,8 +120,8 @@ def stray_marks(look, words, name, x, y, width, height):
 
 
 def burn_map(scene, look, words, path):
-    # Red is where the iron touched, green the scorch round that and at the plaque's edge, blue a
-    # line of clean wood round the letters, which keeps them sharp at the size the page shows them.
+    # Red is where the iron touched, green the scorch round that and at the plaque's edge, blue the
+    # letters grown by a line's width: the hard black edge that keeps them sharp on the page.
     lib.new_scene(scene, 1.0, fill=False)
     width = math.ceil((letters(look, words) + 2 * TEXT_INSET) * 100) / 100 if words else BLANK_WIDTH
     height = look["height"] / 100
@@ -138,16 +138,18 @@ def burn_map(scene, look, words, path):
     x = (((np.arange(columns) + 0.5) / columns - 0.5) * full)[None, :]
     y = (((np.arange(rows) + 0.5) / rows - 0.5) * tall)[:, None]
     to_edge = np.maximum(np.minimum(width / 2 - np.abs(x), height / 2 - np.abs(y)), 0)
-    burnt = np.maximum(name, stray_marks(look, words, name, x, y, width, height)) if words else name
+    marks = stray_marks(look, words, name, x, y, width, height) if words else name
     pixels = np.ones((rows, columns, 4), dtype=np.float32)
-    pixels[:, :, 0] = blurred(burnt, 0.0022)
+    pixels[:, :, 0] = blurred(np.maximum(name, marks), 0.0008)
     reach = look["scorch_reach"] / 100
     grown, out = name, look["line_width"] * MAP_SCALE
     for k in range(32):
         a = math.tau * k / 32
         grown = np.maximum(grown, np.roll(name, (round(out * math.sin(a)), round(out * math.cos(a))), (0, 1)))
-    line = blurred(grown, 0.0015)
-    scorch = look["scorch_amount"] * (1 - np.exp(-2.5 * blurred(burnt, reach / 3) - 2.2 * blurred(burnt, reach)))
+    line = blurred(grown, 0.0008)
+    scorch = np.zeros_like(name)
+    for what, amount in ((name, look["scorch_amount"]), (marks, look["mark_scorch"])):
+        scorch = np.maximum(scorch, amount * (1 - np.exp(-2.5 * blurred(what, reach / 3) - 2.2 * blurred(what, reach))))
     singed = look["edge_scorch"] * np.exp(-to_edge * 100 / look["edge_reach"])
     pixels[:, :, 1] = np.maximum(scorch * (1 - line), singed)
     pixels[:, :, 2] = line
@@ -183,14 +185,17 @@ def burnt_wood(look, path, full, tall):
     heat = n.maths("MULTIPLY", burn["Green"], uneven)
     colour = n.blend(n.span(heat, 0.05, 0.60), wood, toast)
     colour = n.blend(n.span(heat, 0.45, 1.0, 0.0, 0.9), colour, scorch)
-    colour = n.blend(n.maths("MULTIPLY", burn["Blue"], look["line_amount"]), colour, lib.srgb(look["line"]))
+    colour = n.blend(burn["Blue"], colour, lib.srgb(look["line"]))
     # Lighter where the iron didn't press as hard.
     pressed = n.span(n.noise(place, 16.0, 3.0), 0.35, 0.55, look["evenness"], 1.0)
     colour = n.blend(n.maths("MULTIPLY", burn["Red"], pressed), colour, n.blend(n.span(crust, 0.45, 0.75), char, [c * 1.6 for c in char[:3]] + [1]))
 
     sunk = n.maths("MULTIPLY", burn["Red"], n.span(crust, 0.2, 0.8, -1.1, -0.8))
     n.tree.links.new(colour, shader.inputs["Base Color"])
-    n.tree.links.new(n.maths("ADD", rough, n.maths("MULTIPLY", burn["Red"], 0.35)), shader.inputs["Roughness"])
+    # Burnt wood doesn't shine, so the black stays black.
+    black = n.maths("MAXIMUM", burn["Red"], burn["Blue"])
+    n.tree.links.new(n.maths("ADD", rough, n.maths("MULTIPLY", black, 0.4)), shader.inputs["Roughness"])
+    n.tree.links.new(n.maths("MULTIPLY", n.maths("SUBTRACT", 1.0, black), shader.inputs["Specular IOR Level"].default_value), shader.inputs["Specular IOR Level"])
     n.tree.links.new(n.bump(sunk, 1.0, look["burn_depth"], normal), shader.inputs["Normal"])
     return mat
 
