@@ -136,10 +136,11 @@
   .vol-side .att-wrap { margin-bottom: 0; }
   .mute-btn, .loop-btn { width: 42px; height: 14px; padding: 0; font-size: 9px; line-height: 1; }
   .mute-btn.fired { background: radial-gradient(ellipse 70% 120% at 50% 45%, #ff9a86, #e23a22 60%, #a51f0f) !important; color: #fff; border-color: #ff9a86; box-shadow: 0 0 10px rgba(255,60,40,0.7); }
+  .loop-btn { color: var(--head); border: 1px solid var(--head); font-weight: 600; }
   .loop-btn.fired { background: var(--head) !important; color: #1b1208; border-color: var(--head); box-shadow: 0 0 10px var(--head); }
   /* A head you can't hear is dim, but for its Loop and Mute, which say why. */
   .head-part .ctrl-main, .head-part .att-wrap, .head-part .pan-att-lbl { transition: opacity 0.12s; }
-  .head-part.silent .ctrl-main, .head-part.silent .att-wrap, .head-part.silent .pan-att-lbl { opacity: 0.35; }
+  .head-part.silent .ctrl-main, .head-part.silent .att-wrap, .head-part.silent .pan-att-lbl { opacity: 0.5; }
   #btnClear, .mute-btn { background: linear-gradient(180deg, #a98b55, #7d6235); color: #1b1208; border-color: #c9a868; text-shadow: none; font-weight: 600; }
   .head-reset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
   .reset-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
