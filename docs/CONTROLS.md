@@ -77,6 +77,10 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H4 Pan Mod | `mod_head4_pan` | Knob | -100 to 100 % | 0 % |
 | Input | `input_level` | Knob | -24 to 24 dB | 0 dB |
 | Rec Threshold | `rec_threshold` | Knob | -60 to 0 dB | -36 dB |
+| H1 FX Send | `head1_send` | Knob | 0 to 127 | 127 |
+| H2 FX Send | `head2_send` | Knob | 0 to 127 | 127 |
+| H3 FX Send | `head3_send` | Knob | 0 to 127 | 127 |
+| H4 FX Send | `head4_send` | Knob | 0 to 127 | 127 |
 | Rev Route | `rev_route` | Steps | Input, Both, Loop | Both |
 | Rev Type | `rev_type` | Steps | Pedal, Room, Chamber, Hall, Plate, Spring, Shimmer | Hall |
 | Dly Sync | `dly_sync` | Steps | Free, Sync | Free |

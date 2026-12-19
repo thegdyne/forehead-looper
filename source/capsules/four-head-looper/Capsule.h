@@ -6,14 +6,15 @@
 #include "Effects.h"
 #include "Parameters.h"
 #include <limits>
+#include <numbers>
 #include <tuple>
 #include <type_traits>
 
 // Four Head Looper. Input level, the loop and its four heads (Looper.h), the effects (Effects.h),
 // the Lorenz modulation of the heads and of F1 to F6 (Lorenz.h), and the In/Buf mix. The effects
 // hear the input and the loop, are added on top of the mix, and are recorded into the loop with
-// the input. Each head has a capacitor (Capacitors.h). The page (ui/index.html) is the v25 mock-up
-// with an input meter. Its Mark buttons do nothing yet.
+// the input. Each head has its own send to the effects and a capacitor (Capacitors.h). The page
+// (ui/index.html) is the v25 mock-up with an input meter. Its Mark buttons do nothing yet.
 namespace capsule
 {
 using rumination::Capacitors, rumination::Looper, rumination::Lorenz;
@@ -35,6 +36,7 @@ struct Settings
     Looper::Settings loop;
     float lorenzSpeed = 0.85f;
     std::array<HeadModulation, Looper::headCount> modulation {};
+    std::array<float, Looper::headCount> sends { 1.0f, 1.0f, 1.0f, 1.0f };   // each head to the effects, 0 to 1
     Effects::Settings effects;
     std::array<float, Effects::faderCount> faderModulation {};   // of the mode that is on
     Capacitors::Settings capacitors;
@@ -117,6 +119,7 @@ public:
               modulation (modHead2Pos, modHead2Size, modHead2Pitch, modHead2Vol, modHead2Pan),
               modulation (modHead3Pos, modHead3Size, modHead3Pitch, modHead3Vol, modHead3Pan),
               modulation (modHead4Pos, modHead4Size, modHead4Pitch, modHead4Vol, modHead4Pan) },
+            { get (head1Send) / 127.0f, get (head2Send) / 127.0f, get (head3Send) / 127.0f, get (head4Send) / 127.0f },
             fx,
             { amount (modF1), amount (modF2), amount (modF3), amount (modF4), amount (modF5), amount (modF6) },
             { { isOn (capTrig1), isOn (capTrig2), isOn (capTrig3), isOn (capTrig4) }, isOn (capReset), get (capMix) / 100.0f }
@@ -158,7 +161,9 @@ public:
                 const auto seconds = std::min (modulationSamples, samples - i) / rate;
                 capacitors.advance (seconds, settings.capacitors, lorenz);
                 lorenz.advance (seconds, settings.lorenzSpeed, rho());
-                looper.update (modulated (settings));
+                const auto moved = modulated (settings);
+                looper.update (moved);
+                aimSends (settings, moved);
                 effects.set (modulatedEffects (settings));
             }
             gain += (gainTo - gain) * glide;
@@ -168,11 +173,24 @@ public:
             peakR = std::max (peakR, std::abs (r));
             const auto mono = 0.5f * (l + r);
             capacitors.listen (mono);
-            const auto loop = looper.play ([this] (std::size_t h, float sample, bool wentRound) { return capacitors.process (h, sample, wentRound); });
-            const auto [wet, recorded, dry] = effects.process ({ l, r }, loop, capacitors.takeSend());
+            Frame sent;
+            float burst = 0.0f;
+            const auto loop = looper.play ([&] (std::size_t h, float sample, bool wentRound) {
+                const auto shaped = capacitors.process (h, sample, wentRound);
+                auto& send = sends[h];
+                send.level += (send.levelTarget - send.level) * glide;
+                send.left += (send.leftTarget - send.left) * glide;
+                send.right += (send.rightTarget - send.right) * glide;
+                sent.left += shaped * send.level * send.left;
+                sent.right += shaped * send.level * send.right;
+                burst += send.level * capacitors.takeSend();
+                return shaped;
+            });
+            const auto [wet, recorded, dry] = effects.process ({ l, r }, sent, burst);
             looper.record (mono + 0.5f * (recorded.left + recorded.right), std::max (std::abs (l), std::abs (r)));
-            left[i] = dry * (l * (1.0f - mix) + loop.left * mix) + wet.left;
-            right[i] = dry * (r * (1.0f - mix) + loop.right * mix) + wet.right;
+            // DLY and SLIP turn down only what is sent to them: the rest of a head stays up.
+            left[i] = dry * (l * (1.0f - mix) + sent.left * mix) + (loop.left - sent.left) * mix + wet.left;
+            right[i] = dry * (r * (1.0f - mix) + sent.right * mix) + (loop.right - sent.right) * mix + wet.right;
         }
         looper.publish();
         const auto position = lorenz.position();
@@ -300,6 +318,25 @@ private:
         return loop;
     }
 
+    // Where each head's send is going. Its pan is the Looper's (setWindow): constant power, with the
+    // centre at full level on both sides.
+    void aimSends (const Settings& settings, const Looper::Settings& moved) noexcept
+    {
+        for (std::size_t h = 0; h < sends.size(); ++h)
+        {
+            auto& send = sends[h];
+            send.levelTarget = settings.sends[h];
+            send.leftTarget = send.rightTarget = 1.0f;
+            const auto pan = moved.heads[h].pan;
+            if (std::abs (pan) > 0.001f)
+            {
+                const auto angle = (pan + 1.0f) * 0.25f * std::numbers::pi_v<float>;
+                send.leftTarget = std::cos (angle) * std::numbers::sqrt2_v<float>;
+                send.rightTarget = std::sin (angle) * std::numbers::sqrt2_v<float>;
+            }
+        }
+    }
+
     // The bursts stir the attractor up.
     double rho() const noexcept { return std::min (48.0, 28.0 + 14.0 * static_cast<double> (capacitors.bursts())); }
 
@@ -310,7 +347,14 @@ private:
         while (value > now && !peak.compare_exchange_weak (now, value, std::memory_order_relaxed)) {}
     }
 
+    struct Send
+    {
+        float level = 1.0f, left = 1.0f, right = 1.0f;
+        float levelTarget = 1.0f, leftTarget = 1.0f, rightTarget = 1.0f;
+    };
+
     Looper looper;
+    std::array<Send, Looper::headCount> sends {};
     Lorenz lorenz;
     Effects effects;
     Capacitors capacitors;

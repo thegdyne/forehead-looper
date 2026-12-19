@@ -125,8 +125,9 @@
     background: linear-gradient(180deg, #12241b, #183024); box-shadow: inset 2px 3px 7px rgba(0,0,0,0.8), 0 0 0 1px #7d6238;
     border-radius: 5px; padding: 4px 4px 3px;
   }
-  .pan-att-cell { display: flex; align-items: center; justify-content: center; gap: 8px; }
-  .pan-att-cell .pan-att-lbl { width: 62px; text-align: center; white-space: nowrap; }
+  .pan-att-cell { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .pan-att-cell .pan-att-lbl { text-align: center; white-space: nowrap; line-height: 11px; }
+  .pan-att-cell .fx-send { width: 26px; }
   .pan-att-lbl { font: 500 10px var(--label); letter-spacing: 0.05em; color: var(--cream-dim); }
   .btn-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   [data-param="rec_toggle"] .pill-btn.active { background: radial-gradient(ellipse 70% 120% at 50% 45%, #ffb08a, #f0623c 60%, #b93a1c); border-color: #ffb08a; box-shadow: 0 0 0 1px #4a1208, 0 0 14px rgba(255,80,40,0.7); }
@@ -472,6 +473,10 @@ document.addEventListener("DOMContentLoaded", () => {
     // Input level (shown in the plugin) and Clear: no CC until one is learned
     { id: "input_level", name: "Input", slot: "in", type: "float", min: -24, max: 24, def: 0, unit: "dB", kind: "continuous", cc: null },
     { id: "rec_threshold", name: "Rec Threshold", slot: "thr", type: "float", min: -60, max: 0, def: -36, unit: "dB", kind: "continuous", cc: null },
+    { id: "head1_send", name: "H1 FX Send", slot: "fx1", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
+    { id: "head2_send", name: "H2 FX Send", slot: "fx2", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
+    { id: "head3_send", name: "H3 FX Send", slot: "fx3", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
+    { id: "head4_send", name: "H4 FX Send", slot: "fx4", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
     { id: "rec_auto", name: "Auto", slot: "auto", type: "stepped", labels: ["Off", "Start", "Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: null },
     { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
 
@@ -930,6 +935,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const tapOffB = Math.min(16000, Math.floor(6110 * revSize));
 
       const volTarget = [0,1,2,3].map(h => getHeadVol(h));
+      const fxSend = [1,2,3,4].map(h => paramMap.get(`head${h}_send`).getNormalisedValue());
       const panL = [0.707, 0.707, 0.707, 0.707];
       const panR = [0.707, 0.707, 0.707, 0.707];
       for (let h = 0; h < 4; h++) {
@@ -981,11 +987,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
               const harmOut = (tap5 * 0.55 + tap8 * 0.45);
               sample = sample * (1 - effBurst * 0.35) + (folded * 0.58 + harmOut * 0.68) * effBurst;
-              burstTankSend += harmOut * effBurst * 0.48 * headGain[h];
+              burstTankSend += harmOut * effBurst * 0.48 * headGain[h] * fxSend[h];
             }
 
             const out = sample * headGain[h]; // post-fader: volume also scales the reverb/delay send
-            loopMono += out;
+            loopMono += out * fxSend[h];
             loopL += out * panL[h];
             loopR += out * panR[h];
 
@@ -1277,11 +1283,17 @@ document.addEventListener("DOMContentLoaded", () => {
   // Build Per-Head Pan Attenuverter Row
   for (let h = 1; h <= 4; h++) {
     const id = `head${h}_pan`;
-    const qLabel = `Q${HARDWIRED_SOURCE[id] + 1}`;
     const cell = document.createElement("div");
     cell.className = "pan-att-cell";
-    cell.innerHTML = `<span class="pan-att-lbl" style="color:${HEAD_COLORS[h - 1]};">H${h} PAN ${qLabel}</span>`;
+    cell.innerHTML = `<span class="pan-att-lbl" style="color:${HEAD_COLORS[h - 1]};">H${h}<br>PAN</span>`;
     cell.appendChild(createAttenuverter(id, `H${h} Pan`));
+    cell.insertAdjacentHTML("beforeend", `<span class="pan-att-lbl">FX</span><div class="att-wrap fx-send" data-param="head${h}_send"><div class="att-dial"></div><div class="att-val"></div></div>`);
+    const send = paramMap.get(`head${h}_send`), sendEl = cell.querySelector(".fx-send");
+    const showSend = () => { sendEl.querySelector(".att-val").textContent = send.getScaledValue().toFixed(Lab.fine() ? 1 : 0); };
+    Lab.plainKnob(sendEl.querySelector(".att-dial"), send, { size: 24, grab: sendEl, reset: () => resetParam(`head${h}_send`) });
+    sendEl.title = `H${h} send to REV, DLY or SLIP (0 to 127, after Vol, Shift-drag fine, dbl-click 127)`;
+    send.valueChangedEvent.addListener(showSend);
+    showSend();
     panAttRow.appendChild(cell);
   }
 
