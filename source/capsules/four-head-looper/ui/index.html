@@ -134,7 +134,12 @@
   .sub-strip { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 4px; }
   .vol-side { display: flex; flex-direction: column; align-items: center; gap: 1px; }
   .vol-side .att-wrap { margin-bottom: 0; }
-  .mute-btn { width: 42px; height: 14px; padding: 0; font-size: 9px; line-height: 1; }
+  .mute-btn, .loop-btn { width: 42px; height: 14px; padding: 0; font-size: 9px; line-height: 1; }
+  .mute-btn.fired { background: radial-gradient(ellipse 70% 120% at 50% 45%, #ff9a86, #e23a22 60%, #a51f0f) !important; color: #fff; border-color: #ff9a86; box-shadow: 0 0 10px rgba(255,60,40,0.7); }
+  .loop-btn.fired { background: var(--head) !important; color: #1b1208; border-color: var(--head); box-shadow: 0 0 10px var(--head); }
+  /* A head you can't hear is dim, but for its Loop and Mute, which say why. */
+  .head-part .ctrl-main, .head-part .att-wrap, .head-part .pan-att-lbl { transition: opacity 0.12s; }
+  .head-part.silent .ctrl-main, .head-part.silent .att-wrap, .head-part.silent .pan-att-lbl { opacity: 0.35; }
   #btnClear, .mute-btn { background: linear-gradient(180deg, #a98b55, #7d6235); color: #1b1208; border-color: #c9a868; text-shadow: none; font-weight: 600; }
   .head-reset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
   .reset-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
@@ -1273,39 +1278,51 @@ document.addEventListener("DOMContentLoaded", () => {
     return b;
   }
 
+  // Loop, under a head's Pos attenuverter: lit in the head's colour while the head is on
+  function createLoop(h) {
+    const s = paramMap.get(`head${h + 1}_loop`), b = document.createElement("button");
+    b.type = "button"; b.className = "mod-reset-btn loop-btn"; b.textContent = "Loop";
+    b.style.setProperty("--head", HEAD_COLORS[h]);
+    b.dataset.param = s.def.id; b.title = `CC ${s.def.cc}: Loop H${h + 1}, on or off`;
+    b.classList.toggle("fired", loopEnabled[h]);
+    ["pointerdown", "dblclick"].forEach(e => b.addEventListener(e, ev => ev.stopPropagation()));   // it isn't the knob
+    b.onclick = () => { ensureAudioEngine(); s.setNormalisedValue(s.getNormalisedValue() > 0.5 ? 0 : 1); };
+    s.valueChangedEvent.addListener(v => {
+      loopEnabled[h] = v > 0.5;
+      b.classList.toggle("fired", loopEnabled[h]);
+      if (loopEnabled[h]) triggerHead(h);
+    });
+    return b;
+  }
+
+  // Everything on the panel that belongs to each head, which dims while the head is silent
+  const headParts = [[], [], [], []];
+  function ownedBy(h, el) { el.classList.add("head-part"); headParts[h].push(el); }
+  function showSilentHeads() {
+    headParts.forEach((parts, h) => {
+      const heard = (loopEnabled[h] || headPlaying[h]) && paramMap.get(`head${h + 1}_mute`).getNormalisedValue() <= 0.5;
+      parts.forEach(el => el.classList.toggle("silent", !heard));
+    });
+  }
+
   // Build Encoders E1-E8 & Pitch
   function makeKnob(slot, container, hIdx) {
     const p = PARAMS.find(x => x.slot === slot), s = paramMap.get(p.id);
     const isPos = slot.startsWith("e") && hIdx < 4 && slot <= "e4";
     const isPitch = slot.startsWith("sp");
     const isVol = slot.startsWith("sv");
-    const pushSlot = ["p1","p2","p4","p5"][hIdx % 4];
-    const pushParam = isPos ? PARAMS.find(x => x.slot === pushSlot) : null;
-    const { el, label, lamp, ghost } = Lab.knob(s, { label: p.name, badge: `CC ${p.cc}`, colour: HEAD_COLORS[hIdx % 4], reset: () => resetParam(p.id), lamp: !!pushParam });
+    const { el, label, ghost } = Lab.knob(s, { label: p.name, badge: `CC ${p.cc}`, colour: HEAD_COLORS[hIdx % 4], reset: () => resetParam(p.id) });
     el.dataset.param = p.id;
     const att = createAttenuverter(p.id, p.name);
-    if (isVol) {
+    if (isPos || isVol) {
       const side = document.createElement("div");
       side.className = "vol-side";
-      side.append(att, createMute(hIdx + 1));
+      side.append(att, isPos ? createLoop(hIdx) : createMute(hIdx + 1));
       el.appendChild(side);
     } else el.appendChild(att);
     container.appendChild(el);
     knobGhosts.set(p.id, ghost);
-    if (pushParam) {
-      lamp.dataset.param = pushParam.id;
-      lamp.title = `CC ${pushParam.cc}: Loop H${hIdx + 1}`;
-      lamp.classList.toggle("on", loopEnabled[hIdx]);
-      lamp.addEventListener("pointerdown", () => {
-        ensureAudioEngine();
-        const ls = paramMap.get(pushParam.id); ls.setNormalisedValue(ls.getNormalisedValue() > 0.5 ? 0 : 1);
-      });
-      paramMap.get(pushParam.id).valueChangedEvent.addListener(v => {
-        loopEnabled[hIdx] = v > 0.5;
-        lamp.classList.toggle("on", loopEnabled[hIdx]);
-        if (loopEnabled[hIdx]) triggerHead(hIdx);
-      });
-    }
+    ownedBy(hIdx, el);
     s.valueChangedEvent.addListener(() => {
       if (isPos || isPitch || isVol) {
         flashLabel(label, p.id, formatVal(p, s.getScaledValue()));
@@ -1335,6 +1352,7 @@ document.addEventListener("DOMContentLoaded", () => {
     send.valueChangedEvent.addListener(showSend);
     showSend();
     panAttRow.appendChild(cell);
+    ownedBy(h - 1, cell);
   }
 
   // Fine: on only while it, the computer's Shift or its MIDI button is held.
@@ -1560,6 +1578,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // OLED Waveform Render
   const canvas = document.getElementById("waveCanvas"), ctx = canvas.getContext("2d"), stageBadge = document.getElementById("stageBadge");
   function draw() {
+    showSilentHeads();
     const W = canvas.width, H = canvas.height;
     ctx.fillStyle = "#14140f"; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = "rgba(235,220,190,0.16)";
