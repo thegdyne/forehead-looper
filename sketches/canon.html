@@ -175,7 +175,6 @@ Lab.sketch(c, (shown, peak) => {
 // A mic with Dry on and speakers is a howl waiting to happen, so Dry goes off with the mic. Turn it
 // back on with headphones.
 document.querySelector('.sketch-bar [data-do="mic"]').addEventListener("click", () => c.dry.setNormalisedValue(0));
-document.querySelector('.sketch-bar [data-do="stop"]').addEventListener("click", () => setTimeout(() => { view = { ...view, running: false, state: 0, db: -70, gap: 0 }; }, 100));
 </script>
 
 <!-- ===== SOUND ===== -->
