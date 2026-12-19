@@ -31,9 +31,9 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Slip Harmony | `slip_harmony` | Knob | 0 to 100 % | 70 % |
 | Slip Wet Mix | `slip_amt` | Knob | 0 to 100 % | 40 % |
 | H1 Pos | `head1_pos` | Knob | 0 to 100 % | 0 % |
-| H2 Pos | `head2_pos` | Knob | -50 to 50 % | -50 % |
-| H3 Pos | `head3_pos` | Knob | -50 to 50 % | -50 % |
-| H4 Pos | `head4_pos` | Knob | -80 to 25 % | -80 % |
+| H2 Pos | `head2_pos` | Knob | 0 to 100 % | 0 % |
+| H3 Pos | `head3_pos` | Knob | 0 to 100 % | 0 % |
+| H4 Pos | `head4_pos` | Knob | 0 to 100 % | 0 % |
 | H1 Size | `head1_size` | Knob | -100 to 100 % | 100 % |
 | H2 Size | `head2_size` | Knob | -100 to 100 % | 100 % |
 | H3 Size | `head3_size` | Knob | -100 to 100 % | 100 % |

@@ -269,10 +269,18 @@ private:
         { &param::slipTime, &param::slipFeedback, &param::slipPitch, &param::slipTone, &param::slipHarmony, &param::slipAmt },
     } };
 
+    // Past an end it turns back, so a control set at its end still moves.
     static void move (float& value, float amount, float source, float minimum, float maximum) noexcept
     {
         if (std::abs (amount) > 0.0f)
-            value = std::clamp (value + source * amount * (maximum - minimum), minimum, maximum);
+        {
+            value += source * amount * (maximum - minimum);
+            if (value < minimum)
+                value = 2.0f * minimum - value;
+            else if (value > maximum)
+                value = 2.0f * maximum - value;
+            value = std::clamp (value, minimum, maximum);
+        }
     }
 
     // The effects' controls: F1 to F6 of the mode that is on are moved by Q1, Q2, Q3, Q4, Q1, Q2.

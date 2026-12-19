@@ -185,18 +185,22 @@ TEST_CASE ("Looper: pitch, reverse and size", "[capsule][looper]")
         rig.quiet (10000);
         CHECK (rig.out[5000] == Catch::Approx (ramp (48000 - 1 - 5000)).margin (1e-5));
     }
-    SECTION ("a smaller size goes round a shorter window, where Position puts it")
+    SECTION ("a smaller size goes round a shorter window, where Position puts it, on any head")
     {
         // 256 * (48000 / 256) ^ 0.5
         const auto window = 256.0 * std::sqrt (48000.0 / 256.0);
-        head.size = 0.5f;
-        head.position = 0.5f;
+        const auto start = static_cast<int> (0.1 * (48000.0 - window));
+        head.loop = false;
+        auto& second = rig.settings.loop.heads[1];
+        second.loop = true;
+        second.size = 0.5f;
+        second.position = 0.1f;
         rig.settings.loop.record = false;
         rig.quiet (40000);
         for (std::size_t i = 1000; i < rig.out.size(); ++i)
         {
-            REQUIRE (rig.out[i] >= ramp (24000 - 400));
-            REQUIRE (rig.out[i] <= ramp (24000 + static_cast<int> (window) + 1));
+            REQUIRE (rig.out[i] >= ramp (start - 400));
+            REQUIRE (rig.out[i] <= ramp (start + static_cast<int> (window) + 1));
         }
     }
     SECTION ("sizes, positions and pitches swept while playing stay in bounds")

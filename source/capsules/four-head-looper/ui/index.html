@@ -339,8 +339,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let recordedSec = 0;
   let loopState = 0;   // in the plugin: empty, recording, playing, overdubbing, waiting for the threshold
 
-  const anchors = [0.0, 0.25, 0.52, 0.78];
-  const phases = [0.0, 0.25, 0.52, 0.78];
+  const phases = [0, 0, 0, 0];
   const headPlaying = [false, false, false, false];
   const loopEnabled = [true, false, false, false];
   const livePanVal = [0, 0, 0, 0];
@@ -414,11 +413,11 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "rev_shim",     name: "Shimmer", slot: "f5", type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%",  kind: "continuous", cc: 116 },
     { id: "rev_amt",      name: "Wet Mix", slot: "f6", type: "float",   min: 0.0, max: 1.0, def: 0.5, unit: "%",  kind: "continuous", cc: 90 },
 
-    // Encoders E1-E4 Head Position (head4_pos fixed to min -0.8, max 0.25 so H4 reaches 0.0)
+    // Encoders E1-E4 Head Position: fully left is the loop's start, fully right its end
     { id: "head1_pos",  name: "H1 Pos",  slot: "e1", type: "float", min: 0.0,  max: 1.0,  def: 0.0, unit: "%",   kind: "continuous", cc: 14 },
-    { id: "head2_pos",  name: "H2 Pos",  slot: "e2", type: "float", min: -0.5, max: 0.5,  def: -0.5, unit: "off", kind: "continuous", cc: 17 },
-    { id: "head3_pos",  name: "H3 Pos",  slot: "e3", type: "float", min: -0.5, max: 0.5,  def: -0.5, unit: "off", kind: "continuous", cc: 86 },
-    { id: "head4_pos",  name: "H4 Pos",  slot: "e4", type: "float", min: -0.8, max: 0.25, def: -0.8, unit: "off", kind: "continuous", cc: 18 },
+    { id: "head2_pos",  name: "H2 Pos",  slot: "e2", type: "float", min: 0.0,  max: 1.0,  def: 0.0, unit: "%",   kind: "continuous", cc: 17 },
+    { id: "head3_pos",  name: "H3 Pos",  slot: "e3", type: "float", min: 0.0,  max: 1.0,  def: 0.0, unit: "%",   kind: "continuous", cc: 86 },
+    { id: "head4_pos",  name: "H4 Pos",  slot: "e4", type: "float", min: 0.0,  max: 1.0,  def: 0.0, unit: "%",   kind: "continuous", cc: 18 },
     { id: "head1_size", name: "H1 Size", slot: "e5", type: "float", min: -1.0, max: 1.0,  def: 1.0, unit: "smp", kind: "continuous", cc: 16 },
     { id: "head2_size", name: "H2 Size", slot: "e6", type: "float", min: -1.0, max: 1.0,  def: 1.0, unit: "smp", kind: "continuous", cc: 19 },
     { id: "head3_size", name: "H3 Size", slot: "e7", type: "float", min: -1.0, max: 1.0,  def: 1.0, unit: "smp", kind: "continuous", cc: 26 },
@@ -545,7 +544,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (p.unit === "ms") return v.toFixed(v >= 100 ? 0 : 1) + "ms";
     const digits = Lab.fine() ? 1 : 0;
     if (p.unit === "%") return (v * 100).toFixed(digits) + "%";
-    if (p.unit === "off") return (v >= 0 ? "+" : "") + (v * 100).toFixed(digits) + "%";
     if (p.unit === "st") return Lab.fine() ? (v > 0 ? "+" : "") + v.toFixed(2) + "st" : (Math.round(v) > 0 ? "+" : "") + Math.round(v) + "st";
     return v.toFixed(2);
   }
@@ -747,7 +745,8 @@ document.addEventListener("DOMContentLoaded", () => {
     qVals[0] = Math.max(-1, Math.min(1, lx / 20.0));
     qVals[1] = Math.max(-1, Math.min(1, ly / 26.0));
     qVals[2] = Math.max(-1, Math.min(1, (lz - 25.0) / 20.0));
-    qVals[3] = Math.max(-1, Math.min(1, (lx * ly) / 240.0));
+    const xy = lx * ly;   // evened out round 0, as in Lorenz.h
+    qVals[3] = Math.max(-1, Math.min(1, (xy / Math.sqrt(Math.abs(xy) + 9) - 5.4) / 12));
   }
 
   function getModulatedParam(id) {
@@ -756,6 +755,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const att = modAtt.get(id) || 0;
     const src = qVals[HARDWIRED_SOURCE[id] ?? 0];
     let out = base + (att !== 0 ? src * att * (def.max - def.min) : 0);
+    // Past an end it turns back, as in Capsule.h.
+    if (out < def.min) out = 2 * def.min - out; else if (out > def.max) out = 2 * def.max - out;
     const m = /^head([1-4])_(pos|size|pitch)$/.exec(id);
     if (m) {
       const h = parseInt(m[1], 10) - 1;
@@ -795,16 +796,12 @@ document.addEventListener("DOMContentLoaded", () => {
   function getSizeNorm(h) { return getSizeInfo(h).len; }
   function getHeadWindow(h) {
     const posParam = getModulatedParam(`head${h+1}_pos`);
-    const sizeLen = getSizeNorm(h); const half = sizeLen * 0.5;
-    let center = (h === 0) ? (posParam + half) : (anchors[h] + posParam);
-    let start = Math.max(0, Math.min(1 - sizeLen, center - half));
+    const sizeLen = getSizeNorm(h), start = posParam * (1 - sizeLen);
     return { start, end: Math.min(1, start + sizeLen), len: Math.max(0.000001, sizeLen) };
   }
   function getBaseHeadWindow(h) {
     const posParam = paramMap.get(`head${h+1}_pos`).getScaledValue();
-    const sizeLen = getBaseSizeInfo(h).len; const half = sizeLen * 0.5;
-    let center = (h === 0) ? (posParam + half) : (anchors[h] + posParam);
-    let start = Math.max(0, Math.min(1 - sizeLen, center - half));
+    const sizeLen = getBaseSizeInfo(h).len, start = posParam * (1 - sizeLen);
     return { start, end: Math.min(1, start + sizeLen), len: Math.max(0.000001, sizeLen) };
   }
   function triggerHead(h) {
@@ -1652,7 +1649,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     recordedSec = len / sampleRate;
     computePeaks(); updateBufStatus();
-    for (let h = 0; h < 4; h++) { phases[h] = anchors[h]; if (loopEnabled[h]) triggerHead(h); }
+    for (let h = 0; h < 4; h++) { phases[h] = getHeadWindow(h).start; if (loopEnabled[h]) triggerHead(h); }
   };
 
   const stage = document.getElementById("stage");

@@ -27,9 +27,9 @@ inline constexpr params::FloatParameter slipTone { "slip_tone", "Slip Tone", 0.0
 inline constexpr params::FloatParameter slipHarmony { "slip_harmony", "Slip Harmony", 0.0f, 100.0f, 70.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter slipAmt { "slip_amt", "Slip Wet Mix", 0.0f, 100.0f, 40.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head1Pos { "head1_pos", "H1 Pos", 0.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter head2Pos { "head2_pos", "H2 Pos", -50.0f, 50.0f, -50.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter head3Pos { "head3_pos", "H3 Pos", -50.0f, 50.0f, -50.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter head4Pos { "head4_pos", "H4 Pos", -80.0f, 25.0f, -80.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter head2Pos { "head2_pos", "H2 Pos", 0.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter head3Pos { "head3_pos", "H3 Pos", 0.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter head4Pos { "head4_pos", "H4 Pos", 0.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head1Size { "head1_size", "H1 Size", -100.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head2Size { "head2_size", "H2 Size", -100.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head3Size { "head3_size", "H3 Size", -100.0f, 100.0f, 100.0f, 1.0f, "%", 1 };

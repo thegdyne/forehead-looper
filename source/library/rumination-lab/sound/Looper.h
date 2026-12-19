@@ -48,7 +48,7 @@ public:
 
     struct HeadSettings
     {
-        float position = 0.0f;   // of the loop: an offset from the head's anchor
+        float position = 0.0f;   // 0 the window is at the loop's start, 1 at its end
         float size = 1.0f;       // -1 to 1; negative plays backwards
         float semitones = 0.0f;
         float volume = 0.5f;
@@ -319,14 +319,12 @@ private:
         }
         if (length == 0)
             return;
-        static constexpr std::array anchors { 0.0, 0.25, 0.52, 0.78 };
         // Size is exponential, from 256 samples to the whole loop.
         const auto total = static_cast<double> (length);
         const auto smallest = std::min (0.5, minWindow / total);
         const auto amount = std::min (1.0, std::abs (static_cast<double> (s.size)));
         const auto size = amount > 0.9999 ? 1.0 : smallest * std::pow (1.0 / smallest, amount);
-        const auto offset = h == 0 ? static_cast<double> (s.position) : anchors[h] + s.position - size * 0.5;
-        head.start = std::clamp (offset, 0.0, 1.0 - size) * total;
+        head.start = std::clamp (static_cast<double> (s.position), 0.0, 1.0) * (1.0 - size) * total;
         head.end = head.start + size * total;
         const auto speed = std::pow (2.0, static_cast<double> (s.semitones) / 12.0);
         head.step = s.size < 0.0f ? -speed : speed;
