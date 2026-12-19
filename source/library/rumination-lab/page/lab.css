@@ -74,6 +74,10 @@ html, body {
 }
 .nameplate::before { left: 10px; }
 .nameplate::after { right: 10px; }
+/* A rendered one (blender/nameplate.py) in place of the brass: the picture is the whole plaque. */
+.nameplate.picture { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.nameplate.picture::before, .nameplate.picture::after { display: none; }
+.nameplate.picture img { display: block; height: 32px; filter: drop-shadow(1px 2px 2px rgba(0,0,0,0.75)); }
 .subbrand {
   justify-self: start; font: 14.5px/22px "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: 0.07em;
   color: #ecd29b; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0,0,0,0.8); white-space: nowrap;

@@ -1,0 +1,16 @@
+{
+  "wood": ["#7d4f26", "#a8743e", "#c49358", "#d9b078"],
+  "char": "#0f0805",
+  "scorch": "#3d1a07",
+  "nail": "#3b332b",
+  "burn_depth": 0.012,
+  "scorch_amount": 0.85,
+  "edge_scorch": 0.75,
+  "height": 28,
+  "letter_height": 12.5,
+  "letter_spacing": 1.12,
+  "fonts": [
+    "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf"
+  ]
+}
