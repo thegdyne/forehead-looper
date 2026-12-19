@@ -20,12 +20,12 @@ inline constexpr params::FloatParameter dlyPingpong { "dly_pingpong", "Dly Ping-
 inline constexpr params::FloatParameter dlyDamping { "dly_damping", "Dly Damping", 0.0f, 100.0f, 82.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyFlutter { "dly_flutter", "Dly Flutter", 0.0f, 100.0f, 18.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyAmt { "dly_amt", "Dly Wet Mix", 0.0f, 100.0f, 35.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter slipTime { "slip_time", "Slip Time", 3.0f, 500.0f, 80.0f, 1.0f, "ms", 1 };
-inline constexpr params::FloatParameter slipFeedback { "slip_feedback", "Slip Feedback", 0.0f, 95.0f, 30.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter slipTime { "slip_time", "Slip Time", 3.0f, 500.0f, 120.0f, 1.0f, "ms", 1 };
+inline constexpr params::FloatParameter slipFeedback { "slip_feedback", "Slip Feedback", 0.0f, 95.0f, 20.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter slipPitch { "slip_pitch", "Slip Pitch", -12.0f, 12.0f, 0.0f, 1.0f, "st", 1 };
 inline constexpr params::FloatParameter slipTone { "slip_tone", "Slip Tone", 0.0f, 100.0f, 82.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter slipHarmony { "slip_harmony", "Slip Harmony", 0.0f, 100.0f, 60.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter slipAmt { "slip_amt", "Slip Wet Mix", 0.0f, 100.0f, 55.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter slipHarmony { "slip_harmony", "Slip Harmony", 0.0f, 100.0f, 70.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter slipAmt { "slip_amt", "Slip Wet Mix", 0.0f, 100.0f, 40.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head1Pos { "head1_pos", "H1 Pos", 0.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head2Pos { "head2_pos", "H2 Pos", -50.0f, 50.0f, -50.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head3Pos { "head3_pos", "H3 Pos", -50.0f, 50.0f, -50.0f, 1.0f, "%", 1 };
@@ -83,7 +83,7 @@ inline constexpr params::SteppedParameter revType { "rev_type", "Rev Type", { "P
 inline constexpr params::SteppedParameter dlySync { "dly_sync", "Dly Sync", { "Free", "Sync" }, 2, 0, 1 };
 inline constexpr params::SteppedParameter dlyDiv { "dly_div", "Dly Division", { "1/16", "1/8", "1/8D", "1/4", "1/2" }, 5, 1, 1 };
 inline constexpr params::SteppedParameter slipDirection { "slip_direction", "Slip Direction", { "Forward", "Both", "Reverse" }, 3, 0, 1 };
-inline constexpr params::SteppedParameter slipInterval { "slip_interval", "Slip Interval", { "Oct Dn", "Min 3rd", "Maj 3rd", "4th", "5th", "Oct Up", "Detune" }, 7, 4, 1 };
+inline constexpr params::SteppedParameter slipInterval { "slip_interval", "Slip Interval", { "Oct Dn", "Min 3rd", "Maj 3rd", "4th", "5th", "Oct Up", "Detune" }, 7, 5, 1 };
 inline constexpr params::SteppedParameter preMode { "pre_mode", "Mode", { "REV", "DLY", "SLIP" }, 3, 0, 1 };
 inline constexpr params::SteppedParameter recAuto { "rec_auto", "Rec Auto", { "Off", "Start", "Start + Stop" }, 3, 0, 1 };
 

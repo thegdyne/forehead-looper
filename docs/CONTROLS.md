@@ -24,12 +24,12 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Dly Damping | `dly_damping` | Knob | 0 to 100 % | 82 % |
 | Dly Flutter | `dly_flutter` | Knob | 0 to 100 % | 18 % |
 | Dly Wet Mix | `dly_amt` | Knob | 0 to 100 % | 35 % |
-| Slip Time | `slip_time` | Knob | 3 to 500 ms | 80 ms |
-| Slip Feedback | `slip_feedback` | Knob | 0 to 95 % | 30 % |
+| Slip Time | `slip_time` | Knob | 3 to 500 ms | 120 ms |
+| Slip Feedback | `slip_feedback` | Knob | 0 to 95 % | 20 % |
 | Slip Pitch | `slip_pitch` | Knob | -12 to 12 st | 0 st |
 | Slip Tone | `slip_tone` | Knob | 0 to 100 % | 82 % |
-| Slip Harmony | `slip_harmony` | Knob | 0 to 100 % | 60 % |
-| Slip Wet Mix | `slip_amt` | Knob | 0 to 100 % | 55 % |
+| Slip Harmony | `slip_harmony` | Knob | 0 to 100 % | 70 % |
+| Slip Wet Mix | `slip_amt` | Knob | 0 to 100 % | 40 % |
 | H1 Pos | `head1_pos` | Knob | 0 to 100 % | 0 % |
 | H2 Pos | `head2_pos` | Knob | -50 to 50 % | -50 % |
 | H3 Pos | `head3_pos` | Knob | -50 to 50 % | -50 % |
@@ -86,7 +86,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Dly Sync | `dly_sync` | Steps | Free, Sync | Free |
 | Dly Division | `dly_div` | Steps | 1/16, 1/8, 1/8D, 1/4, 1/2 | 1/8 |
 | Slip Direction | `slip_direction` | Steps | Forward, Both, Reverse | Forward |
-| Slip Interval | `slip_interval` | Steps | Oct Dn, Min 3rd, Maj 3rd, 4th, 5th, Oct Up, Detune | 5th |
+| Slip Interval | `slip_interval` | Steps | Oct Dn, Min 3rd, Maj 3rd, 4th, 5th, Oct Up, Detune | Oct Up |
 | Mode | `pre_mode` | Steps | REV, DLY, SLIP | REV |
 | Rec Auto | `rec_auto` | Steps | Off, Start, Start + Stop | Off |
 | Rev Wet On | `rev_wet_on` | Switch | Off, On | On |

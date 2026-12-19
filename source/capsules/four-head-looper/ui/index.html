@@ -382,16 +382,16 @@ document.addEventListener("DOMContentLoaded", () => {
   const SLIP_INTERVALS = ["Oct Dn", "Min 3rd", "Maj 3rd", "4th", "5th", "Oct Up", "Detune"];
   const SLIP_INTERVAL_SEMIS = [-12, 3, 4, 5, 7, 12, 0.12];
   const SLIP_SPECS = {
-    rev_size:     { name: "Time",     type: "float",   min: 3,   max: 500, def: 80,   unit: "ms" },
-    rev_decay:    { name: "Feedback", type: "float",   min: 0.0, max: 0.95, def: 0.3, unit: "%" },
+    rev_size:     { name: "Time",     type: "float",   min: 3,   max: 500, def: 120,  unit: "ms" },
+    rev_decay:    { name: "Feedback", type: "float",   min: 0.0, max: 0.95, def: 0.2, unit: "%" },
     rev_predelay: { name: "Pitch",    type: "float",   min: -12, max: 12,  def: 0,    unit: "st" },
     rev_tone:     { name: "Tone",     type: "float",   min: 0.0, max: 1.0, def: 0.82, unit: "%" },
-    rev_shim:     { name: "Harmony",  type: "float",   min: 0.0, max: 1.0, def: 0.6,  unit: "%" },
-    rev_amt:      { name: "Wet Mix",  type: "float",   min: 0.0, max: 1.0, def: 0.55, unit: "%" },
+    rev_shim:     { name: "Harmony",  type: "float",   min: 0.0, max: 1.0, def: 0.7,  unit: "%" },
+    rev_amt:      { name: "Wet Mix",  type: "float",   min: 0.0, max: 1.0, def: 0.4, unit: "%" },
     rev_wet_on:   { name: "WET ON",   type: "bool",    min: 0,   max: 1,   def: 1,    unit: "" },
     rev_freeze:   { name: "HOLD",     type: "bool",    min: 0,   max: 1,   def: 0,    unit: "" },
     rev_route:    { name: "DIRECTION", type: "stepped", labels: SLIP_DIRS, min: 0, max: 2, def: 0, unit: "" },
-    rev_type:     { name: "Interval", type: "stepped", labels: SLIP_INTERVALS, min: 0, max: 6, def: 4, unit: "" }
+    rev_type:     { name: "Interval", type: "stepped", labels: SLIP_INTERVALS, min: 0, max: 6, def: 5, unit: "" }
   };
 
   // Isolated normalized value banks, one per mode
