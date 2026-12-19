@@ -1362,22 +1362,29 @@ document.addEventListener("DOMContentLoaded", () => {
   // Fine: on only while it, the computer's Shift or its MIDI button is held.
   if (plugin) {
     const b = document.getElementById("btnFine"), s = paramMap.get("fine");
-    const hold = on => { if (on !== s.getNormalisedValue() > 0.5) s.setNormalisedValue(on ? 1 : 0); };
-    b.addEventListener("pointerdown", e => { if (e.button === 0) { b.setPointerCapture(e.pointerId); hold(true); } });
-    ["pointerup", "pointercancel"].forEach(e => b.addEventListener(e, () => hold(false)));
-    let shift = false;
-    const shiftTo = on => { if (on !== shift) { shift = on; hold(on); } };
-    window.addEventListener("keydown", e => { if (e.key === "Shift") shiftTo(true); });
-    window.addEventListener("keyup", e => { if (e.key === "Shift") shiftTo(false); });
-    window.addEventListener("blur", () => shiftTo(false));
+    // Letting go of the last of these turns it off, unless it was on before them: that is the MIDI button.
+    const held = new Set();
+    let ours = false;
+    const hold = (what, on) => {
+      if (on === held.has(what)) return;
+      if (on && !held.size) ours = s.getNormalisedValue() <= 0.5;
+      if (on) held.add(what); else held.delete(what);
+      if (ours && (on || !held.size)) s.setNormalisedValue(on ? 1 : 0);
+    };
+    b.addEventListener("pointerdown", e => { if (e.button === 0) { b.setPointerCapture(e.pointerId); hold("button", true); } });
+    ["pointerup", "pointercancel"].forEach(e => b.addEventListener(e, () => hold("button", false)));
+    window.addEventListener("keydown", e => { if (e.key === "Shift") hold("shift", true); });
+    window.addEventListener("keyup", e => { if (e.key === "Shift") hold("shift", false); });
+    window.addEventListener("blur", () => hold("shift", false));
     s.valueChangedEvent.addListener(v => b.classList.toggle("on", v > 0.5));
   }
 
   // Mark Length: how much Mark 2 to 4 take. The same curve as Parameters.h.
+  const markMs = () => 10 + 4990 * paramMap.get("mark_time").getNormalisedValue() ** 2;
   {
     const el = document.getElementById("markTime"), s = paramMap.get("mark_time"), val = el.querySelector(".mark-val");
     const showMarkTime = () => {
-      const ms = 10 + 4990 * s.getNormalisedValue() ** 2;
+      const ms = markMs();
       val.textContent = ms < 999.5 ? `${ms.toFixed(0)}ms` : `${(ms / 1000).toFixed(2)}s`;
     };
     Lab.plainKnob(el.querySelector(".mark-dial"), s, { size: 18, grab: el, reset: () => resetParam("mark_time") });
@@ -1588,7 +1595,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // As in Capsule::place: it ends at the press, and is half the loop at most.
   const markedAt = [-1, -1, -1, -1], markFlash = [0, 0, 0, 0];
   function drawMark(h, W) {
-    const len = Math.min(paramMap.get("mark_time").getScaledValue() / 1000, recordedSec / 2);
+    const len = Math.min(markMs() / 1000, recordedSec / 2);
     const start = Math.max(0, Math.min(recordedSec - len, markedAt[h] - len));
     const x1 = start / recordedSec * W, x2 = (start + len) / recordedSec * W, yb = 8 + h * 32, width = Math.max(4, x2 - x1);
     const flash = Math.max(0, 1 - (performance.now() - markFlash[h]) / 500);
