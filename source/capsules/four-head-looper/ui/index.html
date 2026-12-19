@@ -132,7 +132,10 @@
   .btn-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   [data-param="rec_toggle"] .pill-btn.active { background: radial-gradient(ellipse 70% 120% at 50% 45%, #ffb08a, #f0623c 60%, #b93a1c); border-color: #ffb08a; box-shadow: 0 0 0 1px #4a1208, 0 0 14px rgba(255,80,40,0.7); }
   .sub-strip { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 4px; }
-  #btnClear { background: linear-gradient(180deg, #a98b55, #7d6235); color: #1b1208; border-color: #c9a868; text-shadow: none; font-weight: 600; }
+  .vol-side { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+  .vol-side .att-wrap { margin-bottom: 0; }
+  .mute-btn { width: 42px; height: 14px; padding: 0; font-size: 9px; line-height: 1; }
+  #btnClear, .mute-btn { background: linear-gradient(180deg, #a98b55, #7d6235); color: #1b1208; border-color: #c9a868; text-shadow: none; font-weight: 600; }
   .head-reset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
   .reset-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
   .reset-pair .mod-reset-btn { width: 100%; padding: 0; }
@@ -477,6 +480,10 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "head2_send", name: "H2 FX Send", slot: "fx2", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
     { id: "head3_send", name: "H3 FX Send", slot: "fx3", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
     { id: "head4_send", name: "H4 FX Send", slot: "fx4", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
+    { id: "head1_mute", name: "H1 Mute", slot: "mu1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
+    { id: "head2_mute", name: "H2 Mute", slot: "mu2", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
+    { id: "head3_mute", name: "H3 Mute", slot: "mu3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
+    { id: "head4_mute", name: "H4 Mute", slot: "mu4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
     { id: "rec_auto", name: "Auto", slot: "auto", type: "stepped", labels: ["Off", "Start", "Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: null },
     { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
 
@@ -934,7 +941,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const tapOffA = Math.min(14000, Math.floor(4410 * revSize));
       const tapOffB = Math.min(16000, Math.floor(6110 * revSize));
 
-      const volTarget = [0,1,2,3].map(h => getHeadVol(h));
+      const volTarget = [0,1,2,3].map(h => paramMap.get(`head${h + 1}_mute`).getNormalisedValue() > 0.5 ? 0 : getHeadVol(h));
       const fxSend = [1,2,3,4].map(h => paramMap.get(`head${h}_send`).getNormalisedValue());
       const panL = [0.707, 0.707, 0.707, 0.707];
       const panR = [0.707, 0.707, 0.707, 0.707];
@@ -1239,6 +1246,17 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  // Mute, under a head's Vol attenuverter
+  function createMute(h) {
+    const s = paramMap.get(`head${h}_mute`), b = document.createElement("button");
+    b.type = "button"; b.className = "mod-reset-btn mute-btn"; b.textContent = "Mute";
+    b.dataset.param = s.def.id; b.title = `Mute H${h}, and what it sends to the effects. It keeps its place in the loop`;
+    ["pointerdown", "dblclick"].forEach(e => b.addEventListener(e, ev => ev.stopPropagation()));   // it isn't the knob
+    b.onclick = () => s.setNormalisedValue(s.getNormalisedValue() > 0.5 ? 0 : 1);
+    s.valueChangedEvent.addListener(v => b.classList.toggle("fired", v > 0.5));
+    return b;
+  }
+
   // Build Encoders E1-E8 & Pitch
   function makeKnob(slot, container, hIdx) {
     const p = PARAMS.find(x => x.slot === slot), s = paramMap.get(p.id);
@@ -1249,7 +1267,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const pushParam = isPos ? PARAMS.find(x => x.slot === pushSlot) : null;
     const { el, label, lamp, ghost } = Lab.knob(s, { label: p.name, badge: `CC ${p.cc}`, colour: HEAD_COLORS[hIdx % 4], reset: () => resetParam(p.id), lamp: !!pushParam });
     el.dataset.param = p.id;
-    el.appendChild(createAttenuverter(p.id, p.name));
+    const att = createAttenuverter(p.id, p.name);
+    if (isVol) {
+      const side = document.createElement("div");
+      side.className = "vol-side";
+      side.append(att, createMute(hIdx + 1));
+      el.appendChild(side);
+    } else el.appendChild(att);
     container.appendChild(el);
     knobGhosts.set(p.id, ghost);
     if (pushParam) {

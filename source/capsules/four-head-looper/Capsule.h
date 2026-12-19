@@ -37,6 +37,7 @@ struct Settings
     float lorenzSpeed = 0.85f;
     std::array<HeadModulation, Looper::headCount> modulation {};
     std::array<float, Looper::headCount> sends { 1.0f, 1.0f, 1.0f, 1.0f };   // each head to the effects, 0 to 1
+    std::array<bool, Looper::headCount> mutes {};
     Effects::Settings effects;
     std::array<float, Effects::faderCount> faderModulation {};   // of the mode that is on
     Capacitors::Settings capacitors;
@@ -120,6 +121,7 @@ public:
               modulation (modHead3Pos, modHead3Size, modHead3Pitch, modHead3Vol, modHead3Pan),
               modulation (modHead4Pos, modHead4Size, modHead4Pitch, modHead4Vol, modHead4Pan) },
             { get (head1Send) / 127.0f, get (head2Send) / 127.0f, get (head3Send) / 127.0f, get (head4Send) / 127.0f },
+            { isOn (head1Mute), isOn (head2Mute), isOn (head3Mute), isOn (head4Mute) },
             fx,
             { amount (modF1), amount (modF2), amount (modF3), amount (modF4), amount (modF5), amount (modF6) },
             { { isOn (capTrig1), isOn (capTrig2), isOn (capTrig3), isOn (capTrig4) }, isOn (capReset), get (capMix) / 100.0f }
@@ -176,14 +178,16 @@ public:
             Frame sent;
             float burst = 0.0f;
             const auto loop = looper.play ([&] (std::size_t h, float sample, bool wentRound) {
-                const auto shaped = capacitors.process (h, sample, wentRound);
                 auto& send = sends[h];
+                // Last in the head's path, so a mute stops a burst too. The head keeps its place.
+                send.heard += (send.heardTarget - send.heard) * glide;
+                const auto shaped = send.heard * capacitors.process (h, sample, wentRound);
                 send.level += (send.levelTarget - send.level) * glide;
                 send.left += (send.leftTarget - send.left) * glide;
                 send.right += (send.rightTarget - send.right) * glide;
                 sent.left += shaped * send.level * send.left;
                 sent.right += shaped * send.level * send.right;
-                burst += send.level * capacitors.takeSend();
+                burst += send.heard * send.level * capacitors.takeSend();
                 return shaped;
             });
             const auto [wet, recorded, dry] = effects.process ({ l, r }, sent, burst);
@@ -325,6 +329,7 @@ private:
         for (std::size_t h = 0; h < sends.size(); ++h)
         {
             auto& send = sends[h];
+            send.heardTarget = settings.mutes[h] ? 0.0f : 1.0f;
             send.levelTarget = settings.sends[h];
             send.leftTarget = send.rightTarget = 1.0f;
             const auto pan = moved.heads[h].pan;
@@ -349,8 +354,8 @@ private:
 
     struct Send
     {
-        float level = 1.0f, left = 1.0f, right = 1.0f;
-        float levelTarget = 1.0f, leftTarget = 1.0f, rightTarget = 1.0f;
+        float heard = 1.0f, level = 1.0f, left = 1.0f, right = 1.0f;
+        float heardTarget = 1.0f, levelTarget = 1.0f, leftTarget = 1.0f, rightTarget = 1.0f;
     };
 
     Looper looper;

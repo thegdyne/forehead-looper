@@ -116,3 +116,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H3 Reset Mods | `reset_mods_3` | Switch | Off, On | Off |
 | H4 Reset Mods | `reset_mods_4` | Switch | Off, On | Off |
 | Clear | `clear_loop` | Switch | Off, On | Off |
+| H1 Mute | `head1_mute` | Switch | Off, On | Off |
+| H2 Mute | `head2_mute` | Switch | Off, On | Off |
+| H3 Mute | `head3_mute` | Switch | Off, On | Off |
+| H4 Mute | `head4_mute` | Switch | Off, On | Off |

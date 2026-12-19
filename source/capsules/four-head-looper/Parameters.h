@@ -119,6 +119,10 @@ inline constexpr params::BoolParameter capTrig2 { "cap_trig_2", "C2 Trig", false
 inline constexpr params::BoolParameter capTrig3 { "cap_trig_3", "C3 Trig", false, 1 };
 inline constexpr params::BoolParameter capTrig4 { "cap_trig_4", "C4 Trig", false, 1 };
 inline constexpr params::BoolParameter capReset { "cap_reset", "Cap Reset", false, 1 };
+inline constexpr params::BoolParameter head1Mute { "head1_mute", "H1 Mute", false, 1 };
+inline constexpr params::BoolParameter head2Mute { "head2_mute", "H2 Mute", false, 1 };
+inline constexpr params::BoolParameter head3Mute { "head3_mute", "H3 Mute", false, 1 };
+inline constexpr params::BoolParameter head4Mute { "head4_mute", "H4 Mute", false, 1 };
 
 // Host parameter order: floats, then stepped, then bools.
 inline constexpr std::array floats {
@@ -145,6 +149,7 @@ inline constexpr std::array bools {
     &markHead3, &markHead4, &trigHead1, &trigHead2, &trigHead3, &trigHead4,
     &resetKnobs1, &resetKnobs2, &resetKnobs3, &resetKnobs4, &resetMods1, &resetMods2,
     &resetMods3, &resetMods4, &clearLoop, &capTrig1, &capTrig2,
-    &capTrig3, &capTrig4, &capReset,
+    &capTrig3, &capTrig4, &capReset, &head1Mute, &head2Mute, &head3Mute,
+    &head4Mute,
 };
 }

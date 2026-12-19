@@ -112,6 +112,10 @@
     {"id": "cap_trig_2", "name": "C2 Trig", "kind": "trigger", "cc": null, "reaction": "momentary"},
     {"id": "cap_trig_3", "name": "C3 Trig", "kind": "trigger", "cc": null, "reaction": "momentary"},
     {"id": "cap_trig_4", "name": "C4 Trig", "kind": "trigger", "cc": null, "reaction": "momentary"},
-    {"id": "cap_reset", "name": "Cap Reset", "kind": "trigger", "cc": null, "reaction": "momentary"}
+    {"id": "cap_reset", "name": "Cap Reset", "kind": "trigger", "cc": null, "reaction": "momentary"},
+    {"id": "head1_mute", "name": "H1 Mute", "kind": "toggle", "cc": null},
+    {"id": "head2_mute", "name": "H2 Mute", "kind": "toggle", "cc": null},
+    {"id": "head3_mute", "name": "H3 Mute", "kind": "toggle", "cc": null},
+    {"id": "head4_mute", "name": "H4 Mute", "kind": "toggle", "cc": null}
   ]
 }
