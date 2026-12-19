@@ -2,8 +2,7 @@
 
 ## 1.1.0
 
-Projects saved with 1.0.0 open as they were. They keep their own MIDI map, so to get the new CCs in
-one, right-click a control and choose "Forget all learned mappings".
+Projects saved with 1.0.0 open as they were.
 
 - **Fine MIDI control:** hold FINE (CC 99) and your controller's knobs move 12 times less. The
   computer's Shift does it too, while the plugin's window has the keyboard.
