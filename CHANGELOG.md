@@ -9,6 +9,7 @@
 - **Head 2 is green,** so it no longer looks like modulation, which is light blue.
 - **See your marks:** press Mark during a recording and its box appears on the screen straight away,
   around the moment it will loop.
+- **Input Mute** (CC 48), beside the input level. The loop plays on.
 
 ## 1.0.0
 

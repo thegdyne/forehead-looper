@@ -128,3 +128,4 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H3 Mute | `head3_mute` | Switch | Off, On | Off |
 | H4 Mute | `head4_mute` | Switch | Off, On | Off |
 | Fine | `fine` | Switch | Off, On | Off |
+| Input Mute | `input_mute` | Switch | Off, On | Off |

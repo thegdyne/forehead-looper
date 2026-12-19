@@ -34,6 +34,7 @@ struct HeadModulation
 struct Settings
 {
     float inputDb = 0.0f;
+    bool inputMuted = false;   // nothing comes in: to hear, to the effects or to record
     float mix = 1.0f;   // Monitor Balance: 0 input, 0.5 both at full level, 1 loop
     Looper::Settings loop;
     float lorenzSpeed = 0.85f;
@@ -113,6 +114,7 @@ public:
         using namespace param;
         return {
             get (inputLevel),
+            isOn (inputMute),
             get (param::mix) / 100.0f,
             { get (recToggle) >= 0.5f,
               get (clearLoop) >= 0.5f,
@@ -456,7 +458,7 @@ private:
     // The bursts stir the attractor up.
     double rho() const noexcept { return std::min (48.0, 28.0 + 14.0 * static_cast<double> (capacitors.bursts())); }
 
-    static float gainOf (const Settings& s) noexcept { return std::pow (10.0f, s.inputDb / 20.0f); }
+    static float gainOf (const Settings& s) noexcept { return s.inputMuted ? 0.0f : std::pow (10.0f, s.inputDb / 20.0f); }
     static void raise (std::atomic<float>& peak, float value) noexcept
     {
         auto now = peak.load (std::memory_order_relaxed);

@@ -297,6 +297,13 @@ TEST_CASE ("Looper: Input sets the level, and the page hears about it", "[capsul
     CHECK (values["input"][0] == Catch::Approx (0.4988f).epsilon (0.001));
     CHECK (rig.live()["input"][0] == 0.0f);   // since the last time
 
+    rig.settings.inputMuted = true;
+    rig.run (9600, [] (int) { return 0.25f; });
+    CHECK (rig.out.back() == Catch::Approx (0.0f).margin (0.001));
+    rig.settings.inputMuted = false;
+    rig.run (9600, [] (int) { return 0.25f; });
+    CHECK (rig.out.back() == Catch::Approx (0.25f * 1.9953f).epsilon (0.001));
+
     rig.settings.loop.record = true;
     rig.run (24000, [] (int n) { return (n / 6000) % 2 == 0 ? 0.0f : 0.25f; });
     rig.run (24000, [] (int) { return 0.0f; });

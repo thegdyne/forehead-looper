@@ -208,6 +208,7 @@
           <div class="input-level" id="inputLevel" data-param="input_level" title="Input level. Drag up or down, double-click to reset">
             <span>INPUT</span><div class="input-dial"></div><span class="input-db"></span>
           </div>
+          <button type="button" class="mod-reset-btn mute-btn" id="btnInputMute" data-param="input_mute" title="Mute the input: you don't hear it, and it isn't recorded or sent to the effects. The loop plays on">Mute</button>
           <div class="meter-wrap" id="recThreshold" data-param="rec_threshold">
             <div class="meter" id="inputMeter" title="Input signal, left and right, -60 to 0 dB"></div>
             <div class="threshold" title="Auto records when the input passes this line. Drag it, with Shift for fine control"><span></span></div>
@@ -507,6 +508,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "head3_mute", name: "H3 Mute", slot: "mu3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 62 },
     { id: "head4_mute", name: "H4 Mute", slot: "mu4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 63 },
     { id: "fine", name: "Fine", slot: "fine", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 99 },
+    { id: "input_mute", name: "Input Mute", slot: "inmu", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 48 },
     { id: "rec_auto", name: "Rec Mode", slot: "auto", type: "stepped", labels: ["Manual", "Auto Start", "Auto Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: 96 },
     { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 97 },
 
@@ -1486,6 +1488,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const paint = () => { el.querySelector(".input-db").textContent = formatVal(s.def, s.getScaledValue()); };
     paint();
     s.valueChangedEvent.addListener(paint);
+    const mute = document.getElementById("btnInputMute"), m = paramMap.get("input_mute");
+    mute.onclick = () => m.setNormalisedValue(m.getNormalisedValue() > 0.5 ? 0 : 1);
+    m.valueChangedEvent.addListener(v => mute.classList.toggle("fired", v > 0.5));
   }
 
   // Hands-free recording (in the plugin): off, starts by itself, or starts and stops
