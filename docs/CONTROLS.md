@@ -82,6 +82,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H3 FX Send | `head3_send` | Knob | 0 to 127 | 127 |
 | H4 FX Send | `head4_send` | Knob | 0 to 127 | 127 |
 | Mark Length | `mark_time` | Knob | 10 to 5000 ms | 1500 ms |
+| Tempo | `tempo` | Knob | 40 to 240 | 120 |
 | Rev Route | `rev_route` | Steps | Input, Both, Loop | Both |
 | Rev Type | `rev_type` | Steps | Pedal, Room, Chamber, Hall, Plate, Spring, Shimmer | Hall |
 | Dly Sync | `dly_sync` | Steps | Free, Sync | Free |
@@ -117,6 +118,11 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H3 Reset Mods | `reset_mods_3` | Switch | Off, On | Off |
 | H4 Reset Mods | `reset_mods_4` | Switch | Off, On | Off |
 | Clear | `clear_loop` | Switch | Off, On | Off |
+| C1 Trig | `cap_trig_1` | Switch | Off, On | Off |
+| C2 Trig | `cap_trig_2` | Switch | Off, On | Off |
+| C3 Trig | `cap_trig_3` | Switch | Off, On | Off |
+| C4 Trig | `cap_trig_4` | Switch | Off, On | Off |
+| Cap Reset | `cap_reset` | Switch | Off, On | Off |
 | H1 Mute | `head1_mute` | Switch | Off, On | Off |
 | H2 Mute | `head2_mute` | Switch | Off, On | Off |
 | H3 Mute | `head3_mute` | Switch | Off, On | Off |

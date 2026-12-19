@@ -1,6 +1,6 @@
 # Rumination Lab
 
-What Rumination Lab pedals are made of. Four Head Looper uses all of it.
+What Rumination Lab pedals are made of. ForeHead Looper uses all of it.
 
 ## Sound (`sound/`)
 

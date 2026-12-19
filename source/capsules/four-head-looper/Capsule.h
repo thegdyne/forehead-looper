@@ -11,7 +11,7 @@
 #include <type_traits>
 #include <utility>
 
-// Four Head Looper. Input level, the loop and its four heads (Looper.h), the effects (Effects.h),
+// ForeHead Looper. Input level, the loop and its four heads (Looper.h), the effects (Effects.h),
 // the Lorenz modulation of the heads and of F1 to F6 (Lorenz.h), and Monitor Balance. The effects
 // hear the input and the loop, are added on top of it, and are recorded into the loop with
 // the input. Each head has its own send to the effects and a capacitor (Capacitors.h). The page
@@ -42,6 +42,7 @@ struct Settings
     std::array<bool, Looper::headCount> mutes {};
     std::array<bool, Looper::headCount> marks {};   // Mark 2 to 4, pressed; head 1 has none
     float markSeconds = 1.5f;                       // how much a mark takes
+    float tempo = 120.0f;                           // when the host has none
     Effects::Settings effects;
     std::array<float, Effects::faderCount> faderModulation {};   // of the mode that is on
     Capacitors::Settings capacitors;
@@ -128,6 +129,7 @@ public:
             { isOn (head1Mute), isOn (head2Mute), isOn (head3Mute), isOn (head4Mute) },
             { false, isOn (markHead2), isOn (markHead3), isOn (markHead4) },
             get (markTime) / 1000.0f,
+            get (param::tempo),
             fx,
             { amount (modF1), amount (modF2), amount (modF3), amount (modF4), amount (modF5), amount (modF6) },
             { { isOn (capTrig1), isOn (capTrig2), isOn (capTrig3), isOn (capTrig4) }, isOn (capReset), get (capMix) / 100.0f }
@@ -149,16 +151,20 @@ public:
         mix = settings.mix;
     }
 
-    // The host's tempo, for a synced delay. Before process.
+    // The host's tempo, for a synced delay. Before process. Without one (the standalone app) it is
+    // the page's tempo box.
     void setTempo (double beatsPerMinute) noexcept
     {
         tempo = std::clamp (beatsPerMinute, 40.0, 240.0);
-        shownTempo.store (static_cast<float> (tempo), std::memory_order_relaxed);
+        tempoFromHost.store (true, std::memory_order_relaxed);
     }
 
     // In place, stereo. The loop is mono: both sides of the input go into it.
     void process (float* left, float* right, int samples, const Settings& settings) noexcept
     {
+        if (!tempoFromHost.load (std::memory_order_relaxed))
+            tempo = static_cast<double> (settings.tempo);
+        shownTempo.store (static_cast<float> (tempo), std::memory_order_relaxed);
         const auto gainTo = gainOf (settings);
         float peakL = 0.0f, peakR = 0.0f;
         for (int i = 0; i < samples; ++i)
@@ -286,7 +292,8 @@ public:
         for (std::size_t i = 0; i < attractor.size(); ++i)
             attractor[i] = lorenzAt[i].load (std::memory_order_relaxed);
         out ("lorenz", attractor);
-        const std::array beats { shownTempo.load (std::memory_order_relaxed) };
+        // Beats a minute, and whether the host says so.
+        const std::array beats { shownTempo.load (std::memory_order_relaxed), tempoFromHost.load (std::memory_order_relaxed) ? 1.0f : 0.0f };
         out ("tempo", beats);
         looper.takeWave (wave);
         out ("wave", wave);
@@ -467,6 +474,7 @@ private:
     std::atomic<float> shownRho { 28.0f };
     double tempo = 120.0;
     std::atomic<float> shownTempo { 120.0f };
+    std::atomic<bool> tempoFromHost { false };
     double rate = 48000.0;
     float glide = 1.0f, gain = 1.0f, mix = 1.0f;
     std::atomic<float> inputL { 0.0f }, inputR { 0.0f };

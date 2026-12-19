@@ -45,7 +45,7 @@ current values, if the tag or schema version differs, a parameter appears twice,
 is not a finite number in range. Unknown parameter ids are dropped. Controls in the capsule's
 optional `notSaved` list (a record button, triggers) are neither saved nor loaded.
 
-## Four Head Looper
+## ForeHead Looper
 
 `Capsule::process`: Input (-24 to +24 dB), then the meter's peaks, then the loop, then the
 effects, which hear the input and the loop, then Monitor Balance between the input and the loop

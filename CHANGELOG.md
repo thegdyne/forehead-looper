@@ -1,36 +1,18 @@
 # Changelog
 
-The starter's releases: each heading is a tag, `starter-<version>`, on the merged `main`.
-`VERSION` is not the starter's version; it belongs to the plugin built from it.
+## 1.0.0
 
-## Unreleased
+First release.
 
-- UI: a capsule can supply its own whole page, `ui/index.html`, with images and fonts in any
-  folders. `plugin.js` links its controls to the parameters (`window.plugin.link`), and the same
-  file still opens in a browser as a mock-up. Capsules with only `ui/capsule.js` work as before.
-- UI: a capsule can send its page live values (meters, waveforms, playheads): `live()` in its
-  `Capsule`, `window.plugin.onLive` on the page.
-- A capsule can give its tail (`tailSeconds`) and list controls a project doesn't save
-  (`notSaved`).
-- MIDI: a capsule can have several parameters share a CC, picked by a stepped parameter
-  (`midiShared`, `midiSelector`).
-- A capsule can take the host's tempo (`setTempo`).
-- Library: Time Looper's reverbs, in `source/library/timelooper/`.
-- UI: right-clicking a control opens the MIDI menu without also moving it.
+- **Looper:** records up to 5 minutes, with overdub, and hands-free recording that starts when you
+  play and can end when you stop.
+- **Four heads** on the one loop, each with its own position, size, direction, pitch, volume, pan,
+  mute and effects send.
+- **Mark:** press during a recording, just after something you like, and that head loops it.
+- **Effects:** reverb, ping-pong delay or slip harmoniser.
+- **Movement:** a Lorenz attractor can move the heads and the effects, and a capacitor on each head
+  charges as it plays and fires bursts.
+- **MIDI:** a default CC map, and MIDI learn on every control.
+- The loop's audio isn't saved with the project. Its settings and MIDI mappings are.
 
-## 0.2.0
-
-- Typed values: every knob shows its value in its unit ("340 ms", "1.20 s", "12.0 kHz",
-  "+6.0 dB", a step's name), and a value can be typed into it in those units. Any control can
-  use the typing box (`value-entry.js`); a capsule may describe its controls itself (#2).
-- MIDI: a controller button steps a pedal choice of any number of positions, not just 3.
-- UI: `local-state.js` (`announceLocal`) lets a capsule's own controls redraw after changes
-  made on the page, which JUCE's states don't report to their listeners; `value-entry.js`'s
-  default setter now tells the listeners too, so typed values show.
-- Editor: the window opens at the capsule's design size (`editorWidth`, `editorHeight` in
-  `Capsule.h`), not a fixed 360 x 280.
-
-## 0.1.0
-
-- Plugin Starter: a pass-through with one parameter (Output Gain), a one-knob WebView UI, MIDI
-  learn and the default CC map, cut from Time Looper 1.0.0.
+Parameter IDs are final from this release.

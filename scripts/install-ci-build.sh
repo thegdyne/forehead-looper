@@ -17,10 +17,8 @@
 
 set -euo pipefail
 
-# The GitHub repo whose CI builds to install, as owner/name. Set it when the plugin has its
-# own repo.
-REPO="${CI_REPO:-OWNER/REPO}"
-[ "$REPO" != "OWNER/REPO" ] || { echo "Set REPO in scripts/install-ci-build.sh (or CI_REPO=owner/name)" >&2; exit 1; }
+# The GitHub repo whose CI builds to install, as owner/name.
+REPO="${CI_REPO:-thegdyne/forehead-looper}"
 WORKFLOW="build_and_test.yml"
 ARTIFACT_SUFFIX="-macOS.zip"
 AU_DIR="$HOME/Library/Audio/Plug-Ins/Components"

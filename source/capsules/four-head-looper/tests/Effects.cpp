@@ -91,6 +91,19 @@ TEST_CASE ("Effects: a synced delay follows the host's tempo", "[capsule][effect
     CHECK (rig.left[4800 - 240] > 0.2f);
 }
 
+TEST_CASE ("Effects: with no host tempo, a synced delay follows the tempo box", "[capsule][effects]")
+{
+    Rig rig (capsule::Effects::dly);
+    rig.settings.effects.faders[capsule::Effects::dly] = { 20.0f, 0.0f, 0.0f, 100.0f, 0.0f, 100.0f };
+    rig.settings.effects.dlySync = true;
+    rig.settings.effects.dlyDivision = 0;
+    rig.settings.tempo = 150.0f;
+    rig.run (48000, 0.0f);
+    rig.run (480, 0.25f);
+    rig.run (9600, 0.0f);
+    CHECK (rig.left[4800 - 240] > 0.2f);
+}
+
 TEST_CASE ("Effects: REV has a stereo tail that dies away, and Freeze holds it", "[capsule][effects]")
 {
     Rig rig (capsule::Effects::rev);

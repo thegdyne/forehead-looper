@@ -9,6 +9,8 @@ include (CPM)
 
 # Configures universal binaries and decides which version of macOS to support
 include(PamplejuceMacOS)
+# The oldest macOS supported. Pamplejuce says 10.14, which Apple's current tools no longer build for.
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "The oldest macOS supported" FORCE)
 
 # Couple tweaks that IMO should be JUCE defaults
 include(JUCEDefaults)
@@ -20,11 +22,11 @@ include(JUCEDefaults)
 # PROJECT_NAME is the internal CMake target name (no spaces). It appears only in build
 # output (Pamplejuce_artefacts, Pamplejuce_VST3), never in a host, so it stays.
 set(PROJECT_NAME "Pamplejuce")
-# What DAWs display, and the bundle file names (Four Head Looper.vst3).
-set(PRODUCT_NAME "Four Head Looper")
+# What DAWs display, and the bundle file names (ForeHead Looper.vst3).
+set(PRODUCT_NAME "ForeHead Looper")
 set(COMPANY_NAME "Rumination Lab")
 # Also the CLAP id.
-set(BUNDLE_ID "com.ruminationlab.fourheadlooper")
+set(BUNDLE_ID "com.ruminationlab.foreheadlooper")
 # Four characters each. The manufacturer code is the company's, the same for every plugin.
 # The plugin code must differ from every other plugin of the company's (Time Looper is TmLp).
 set(PLUGIN_MANUFACTURER_CODE "Rmlb")

@@ -2,8 +2,7 @@
 
 #include "../../params/Params.h"
 
-// Four Head Looper's parameters: every control on the page (ui/index.html) except the tempo
-// box. The page sends and shows positions (0 to 1), so a percentage is 0 to 100 here and 0 to 1 in
+// ForeHead Looper's parameters: every control on the page (ui/index.html). The page sends and shows positions (0 to 1), so a percentage is 0 to 100 here and 0 to 1 in
 // the page's own table. F1 to F6, B1 to B3 and Type are one control each on the page and three
 // parameters here, one per mode (REV, DLY, SLIP), so each mode keeps its own settings.
 namespace capsule::param
@@ -78,6 +77,7 @@ inline constexpr params::FloatParameter head2Send { "head2_send", "H2 FX Send", 
 inline constexpr params::FloatParameter head3Send { "head3_send", "H3 FX Send", 0.0f, 127.0f, 127.0f, 1.0f, "", 1 };
 inline constexpr params::FloatParameter head4Send { "head4_send", "H4 FX Send", 0.0f, 127.0f, 127.0f, 1.0f, "", 1 };
 inline constexpr params::FloatParameter markTime { "mark_time", "Mark Length", 10.0f, 5000.0f, 1500.0f, 0.5f, "ms", 1 };
+inline constexpr params::FloatParameter tempo { "tempo", "Tempo", 40.0f, 240.0f, 120.0f, 1.0f, "", 1 };   // when the host has none
 
 inline constexpr params::SteppedParameter revRoute { "rev_route", "Rev Route", { "Input", "Both", "Loop" }, 3, 1, 1 };
 inline constexpr params::SteppedParameter revType { "rev_type", "Rev Type", { "Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer" }, 7, 3, 1 };
@@ -138,7 +138,7 @@ inline constexpr std::array floats {
     &modHead2Size, &modHead3Size, &modHead4Size, &modHead1Pitch, &modHead2Pitch, &modHead3Pitch,
     &modHead4Pitch, &modHead1Vol, &modHead2Vol, &modHead3Vol, &modHead4Vol, &modHead1Pan,
     &modHead2Pan, &modHead3Pan, &modHead4Pan, &inputLevel, &recThreshold,
-    &head1Send, &head2Send, &head3Send, &head4Send, &markTime,
+    &head1Send, &head2Send, &head3Send, &head4Send, &markTime, &tempo,
 };
 inline constexpr std::array stepped {
     &revRoute, &revType, &dlySync, &dlyDiv, &slipDirection, &slipInterval,

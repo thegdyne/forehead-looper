@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Four Head Looper - Peculiar Instruments (Single-Pane v25)</title>
+<title>ForeHead Looper</title>
 <!-- The link to the plugin. Opened in a browser there is no such file: the page runs alone. -->
 <script type="module" src="./plugin/plugin.js"></script>
 <!-- The panel parts. These addresses work from disk and in the plugin (source/ui/PageFiles.cmake). -->
@@ -189,7 +189,7 @@
     <div class="faceplate">
       <div class="header">
         <div class="subbrand">Rumination Lab</div>
-        <div class="nameplate picture"><img src="./assets/nameplate.png" alt="Four Head Looper"></div>
+        <div class="nameplate picture"><img src="./assets/nameplate.png" alt="ForeHead Looper"></div>
         <button class="audio-btn" id="audioToggle">Audio: Off</button>
         <div class="input-strip">
           <div class="input-level" id="inputLevel" data-param="input_level" title="Input level. Drag up or down, double-click to reset">
@@ -272,7 +272,7 @@
               <button type="button" class="mode-pill-btn" id="btnModeSlip">SLIP</button>
             </div>
             <span class="mode-status-readout" id="modeStatusReadout">HALL · LIVE</span>
-            <div class="bpm-box" id="bpmBox" title="Standalone BPM fallback for clock-synced delay divisions">
+            <div class="bpm-box" id="bpmBox" data-param="tempo" title="The tempo, for a synced delay">
               <span>BPM</span>
               <input type="number" class="bpm-input" id="bpmInput" min="40" max="240" step="1" value="120">
             </div>
@@ -488,6 +488,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "head3_send", name: "H3 FX Send", slot: "fx3", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
     { id: "head4_send", name: "H4 FX Send", slot: "fx4", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
     { id: "mark_time", name: "Mark Length", slot: "mt", type: "float", min: 0, max: 1, def: 0.54645, unit: "", kind: "continuous", cc: null },   // a position: see showMarkTime
+    { id: "tempo", name: "Tempo", slot: "bpm", type: "float", min: 40, max: 240, def: 120, unit: "", kind: "continuous", cc: null },   // used when the host has none
     { id: "head1_mute", name: "H1 Mute", slot: "mu1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
     { id: "head2_mute", name: "H2 Mute", slot: "mu2", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
     { id: "head3_mute", name: "H3 Mute", slot: "mu3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
@@ -1234,6 +1235,7 @@ document.addEventListener("DOMContentLoaded", () => {
   bpmInput.addEventListener("input", () => {
     const v = parseFloat(bpmInput.value);
     if (Number.isFinite(v)) bpm = Math.max(40, Math.min(240, v));
+    paramMap.get("tempo").setNormalisedValue((bpm - 40) / 200);
     updateModeReadout();
   });
 
@@ -1709,8 +1711,6 @@ document.addEventListener("DOMContentLoaded", () => {
     plugin.link("lorenz_speed", slider(speedInput));
     plugin.link("cap_mix", slider(capMixInput));
 
-    bpmInput.disabled = true;   // it shows the host's tempo
-    bpmInput.parentElement.title = "The host's tempo, for a synced delay";
 
     // The real loop and input, from the plugin (Capsule.h, live).
     const hitMeter = Lab.meter(document.getElementById("inputMeter"), 2, document.getElementById("clipLight"));
@@ -1736,7 +1736,10 @@ document.addEventListener("DOMContentLoaded", () => {
       recLabel.closest(".pill-ctrl").classList.toggle("waiting", loopState === 4);
       if (changed.includes("tempo")) {
         bpm = live.tempo[0];
-        bpmInput.value = Math.round(bpm * 10) / 10;
+        // The host's tempo, when it has one; the standalone app's is typed here.
+        bpmInput.disabled = live.tempo[1] > 0.5;
+        bpmInput.parentElement.title = bpmInput.disabled ? "The host's tempo, for a synced delay" : "The tempo, for a synced delay";
+        if (document.activeElement !== bpmInput) bpmInput.value = Math.round(bpm * 10) / 10;
         updateModeReadout();
       }
       marks.forEach((m, i) => m.classList.toggle("active", live.marks[i + 1] > 0.5));
@@ -1753,7 +1756,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     const blob = new Blob(["<!DOCTYPE html>\n" + clone.outerHTML], { type: "text/html" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-    a.download = "four_head_looper-prototype-v25.html"; a.click(); URL.revokeObjectURL(a.href);
+    a.download = "forehead_looper.html"; a.click(); URL.revokeObjectURL(a.href);
   };
 });
 </script>

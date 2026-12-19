@@ -1,119 +1,73 @@
-# Plugin Starter
+# ForeHead Looper
 
-The starting point for a new Rumination Lab plugin: a JUCE plugin (AU, AUv3, VST3, CLAP
-and Standalone; AU and AUv3 on macOS only) that passes audio through with one parameter, Output
-Gain. It has a WebView UI with one knob, MIDI learn, and a default MIDI CC map that is checked
-at build time. It was cut from Time Looper 1.0.0 and is built on the [Pamplejuce](https://github.com/sudara/pamplejuce)
-template.
+A looper with four playback heads, by Rumination Lab. Record one loop, then let four heads read it
+at once, each from its own place, at its own length, speed and direction. A Lorenz attractor can
+push them about.
 
-The plugin-specific code (parameters, DSP, controls, default MIDI map) lives in one capsule,
-`source/capsules/example/`; everything else is the framework. What the code does:
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). How we work:
-[CONTRIBUTING.md](CONTRIBUTING.md). Instructions for coding agents: [CLAUDE.md](CLAUDE.md).
+For macOS (AU and VST3) and Linux (VST3 and a standalone app). Free and open source.
 
-## Start a new plugin from a starter release
+## Install
 
-1. Make the new repo from the latest `starter-*` tag. To list the tags:
+### macOS 11 or newer, Apple Silicon or Intel
 
-   ```bash
-   git ls-remote --tags https://github.com/peculiar-instruments/plugin-starter.git "starter-*"
-   ```
-
-   Then clone that tag (here `starter-0.1.0`):
-
-   ```bash
-   git clone --branch starter-0.1.0 --single-branch https://github.com/peculiar-instruments/plugin-starter.git my-plugin
-   cd my-plugin
-   git checkout -b main
-   git remote set-url origin git@github.com:peculiar-instruments/my-plugin.git
-   git submodule update --init --recursive
-   ```
-
-2. Rename it (the table below). Everything else reads these values: the scripts read
-   `CMakeLists.txt` through `scripts/identity.sh`, CI reads them from the CMake build, and
-   auval reads the codes from the built AU.
-3. Set `VERSION`, start `CHANGELOG.md`, and write `docs/SPEC.md`.
-4. Make the plugin's capsule. Copy `source/capsules/example/` to `source/capsules/<name>/` and
-   set `CAPSULE_DIR` in `CMakeLists.txt` to it. Nothing in the copy is renamed: every capsule
-   uses the same file names and the namespace `capsule`, and only the capsule in
-   `CAPSULE_DIR` is built. Then change what is inside it:
-   - `Parameters.h`: your parameters, in the `floats`, `stepped` and `bools` lists.
-   - `Capsule.h`: `Settings`, `read` and your DSP in `prepare` and `process`.
-   - `midi-map.json`: one entry per parameter (`"cc": null` for no default CC). The build stops if one is
-     missing or extra.
-   - `ui/`: the page. Put your own `index.html` there, with its images and fonts in any folders,
-     or keep `capsule.js` to draw controls on the framework's page
-     ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), UI).
-   - `tests/`: your DSP's tests. The framework tests use your first knob and its CC, so they
-     need no changes.
-5. Build, test and validate (below), then regenerate `docs/CONTROLS.md`:
-
-   ```bash
-   scripts/run-in-container.sh ./build-linux/Tests "[.write-controls-doc]"
-   ```
-
-### What to rename
-
-| Identifier | Starter value | File | Line or key |
-|---|---|---|---|
-| Product name (shown in DAWs, bundle and package names, UI heading) | `Plugin Starter` | `CMakeLists.txt` | line 24, `set(PRODUCT_NAME ...)` |
-| Bundle ID (also the CLAP id) | `com.ruminationlab.pluginstarter` | `CMakeLists.txt` | line 27, `set(BUNDLE_ID ...)` |
-| Plugin code (4 characters, unique within Rmlb) | `Pstr` | `CMakeLists.txt` | line 31, `set(PLUGIN_CODE ...)` |
-| Manufacturer code | `Rmlb` (keep) | `CMakeLists.txt` | line 30, `set(PLUGIN_MANUFACTURER_CODE ...)` |
-| Company | `Rumination Lab` (keep) | `CMakeLists.txt` | line 25, `set(COMPANY_NAME ...)` |
-| AU type | `aumf` (keep while the plugin uses MIDI learn: an `aufx` effect gets no MIDI) | `CMakeLists.txt` | line 90, `AU_MAIN_TYPE` |
-| Capsule folder | `source/capsules/example` | `CMakeLists.txt` | line 36, `set(CAPSULE_DIR ...)` |
-| Release repo (for `install-mac.sh`) | `OWNER/REPO` placeholder | `scripts/install-mac.sh` | line 16, `RELEASE_REPO` |
-| CI repo (for `install-ci-build.sh`) | `OWNER/REPO` placeholder | `scripts/install-ci-build.sh` | line 22, `REPO` |
-| Agent App repo | `OWNER/REPO` placeholder | `scripts/agent-token.sh` | line 7, `REPO` |
-| MIDI map's plugin name (a label; the build does not read it) | `Plugin Starter` | `<capsule>/midi-map.json` | key `plugin` |
-
-Not renamed:
-
-- `PROJECT_NAME` stays `Pamplejuce` (`CMakeLists.txt` line 22). It is the internal CMake target
-  name, seen only in build output (`Builds/Pamplejuce_artefacts`, target `Pamplejuce_VST3`), never
-  in a host. The scripts and CI use those paths.
-- The state's root tag, `PluginState` (`source/PluginProcessor.cpp`). Each host keeps every
-  plugin's state apart, so it can stay as it is. Never change it once a plugin is released.
-- The Linux build container, `peculiar-juce-build`, and its compiler cache are shared by every
-  plugin.
-
-## Build, test, validate
-
-macOS:
+Paste this into Terminal, then quit and reopen your DAW:
 
 ```bash
-cmake -B Builds -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build Builds --config Release
-ctest --test-dir Builds --output-on-failure
-pluginval --strictness-level 10 --validate "Builds/Pamplejuce_artefacts/Release/VST3/Plugin Starter.vst3"
-scripts/build-local.sh
-auval -strict -v aumf Pstr Rmlb
+curl -fsSL https://raw.githubusercontent.com/thegdyne/forehead-looper/main/scripts/install-mac.sh | bash
 ```
 
-`scripts/build-local.sh` builds the AU and VST3, installs them in `~/Library/Audio/Plug-Ins` and
-runs `auval -strict` with the codes from the built AU. The last line runs auval by hand.
-pluginval comes from [Tracktion's releases](https://github.com/Tracktion/pluginval/releases).
+It installs the AU and the VST3 for you only, with no password. The plugin isn't signed by Apple. If
+you download the zip with a browser instead, macOS will block it until you clear that.
 
-Linux (the build container, [docs/LINUX.md](docs/LINUX.md)):
+### Linux (x86_64, glibc 2.38 or newer: Ubuntu 24.04, Mint 22, Fedora 40)
 
-```bash
-scripts/quick-vst3.sh "[midi]"
-scripts/run-in-container.sh ./build-linux/Tests
-scripts/release.sh
-```
+From the [latest release](https://github.com/thegdyne/forehead-looper/releases/latest):
 
-CI (`.github/workflows/build_and_test.yml`) builds on macOS and runs the tests, pluginval and
-auval for pull requests and pushes to `main`. Each run keeps the macOS build as an artifact,
-`<PRODUCT_NAME>-<VERSION>-macOS.zip`.
+- **Ubuntu and Mint:** install the `.deb`, which has the standalone app and the VST3:
+  `sudo apt install ./forehead-looper_1.0.0_amd64.deb`
+- **Other systems:** unpack the VST3 into `~/.vst3`:
+  `mkdir -p ~/.vst3 && tar -xzf forehead-looper-1.0.0-vst3-linux.tar.gz -C ~/.vst3`.
+  The window needs WebKitGTK 4.1 (`webkit2gtk4.1` on Fedora).
 
-## Release
+## Start
 
-Nothing releases automatically; a release is put together by hand:
+1. Put it on a track with sound coming in.
+2. Press **REC**, play, then press it again (**SET LOOP**). Head 1 plays the loop straight away.
+3. Press a head's dot, beside its Pos knob, to start it looping.
+4. Turn its **Size** down to just right of noon for a short piece of the loop, and move **Pos** to
+   choose which piece. Left of noon plays backwards.
 
-1. Set `VERSION` and `CHANGELOG.md`, merge to `main`, and wait for CI to pass.
-2. Linux: `scripts/release.sh` builds the `.deb` (Standalone and VST3) and the VST3 tarball.
-3. macOS: download the CI run's artifact for that commit and take the zip out of it.
-4. Tag the commit `v<VERSION>`, push the tag, and publish a GitHub Release for it with these
-   files attached. GitHub replaces the spaces in file names with dots
-   (`Plugin.Starter-0.1.0-macOS.zip`), which is the name `scripts/install-mac.sh` downloads.
+## The controls
+
+- **Rec mode:** Manual, Auto Start (press REC and it waits for you to play) or Auto Start + Stop (it
+  also sets the loop after 2 seconds of quiet). The red line on the input meter is the level it
+  waits for.
+- **Mark 2, 3, 4:** press just after something you like. That head loops the moment before your
+  press, as soon as there is a loop. **Mark length** sets how much it takes.
+- **FX**, beside each head's Pan: how much of that head goes to the effects.
+- **Monitor Balance:** what you hear, from your live playing to the loop. In the middle both are at
+  full level. If the plugin is on a send, set it to LOOP ONLY, or you will hear your live sound
+  twice.
+- **The small black knobs** set how far the Lorenz attractor moves the control beside them.
+- **Capacitor Mix** starts at 0, which is off. Turn it up and each head charges as it goes round,
+  then fires a burst.
+- **SLIP** adds a copy of the sound at an interval. Octaves stay in key; the other intervals are
+  fixed, so they may not.
+
+Hold Shift while dragging for fine control, and double-click to reset. Right-click a control to
+learn a MIDI CC. Every control: [docs/CONTROLS.md](docs/CONTROLS.md).
+
+The loop's audio isn't saved with your project, only the settings.
+
+## Build it
+
+It is a JUCE plugin made from [Pamplejuce](https://github.com/sudara/pamplejuce).
+
+- macOS: `scripts/build-local.sh` builds and installs the AU and the VST3, and validates the AU.
+- Linux: [docs/LINUX.md](docs/LINUX.md).
+- How the code works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Contributing:
+  [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+[AGPL-3.0](LICENSE).
