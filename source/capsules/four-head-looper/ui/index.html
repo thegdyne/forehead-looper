@@ -206,12 +206,12 @@
         <button class="audio-btn" id="audioToggle">Audio: Off</button>
         <div class="input-strip">
           <div class="input-level" id="inputLevel" data-param="input_level" title="Input level. Drag up or down, double-click to reset">
-            <span>INPUT</span><div class="input-dial"></div><span class="input-db"></span>
+            <span>INPUT</span><div class="input-dial"></div><span class="input-db" data-value></span>
           </div>
           <button type="button" class="mod-reset-btn mute-btn" id="btnInputMute" data-param="input_mute" title="Mute the input: you don't hear it, and it isn't recorded or sent to the effects. The loop plays on">Mute</button>
           <div class="meter-wrap" id="recThreshold" data-param="rec_threshold">
             <div class="meter" id="inputMeter" title="Input signal, left and right, -60 to 0 dB"></div>
-            <div class="threshold" title="Auto records when the input passes this line. Drag it, with Shift for fine control"><span></span></div>
+            <div class="threshold" title="Auto records when the input passes this line. Drag it, with Shift for fine control"><span data-value></span></div>
           </div>
           <span class="clip-light" id="clipLight" title="The input reached 0 dB">CLIP</span>
         </div>
@@ -237,7 +237,7 @@
               <div class="lorenz-speed-box" data-param="lorenz_speed">
                 <span style="font-size:8.5px;color:var(--cream-dim);font-family:ui-monospace,monospace;">SPEED</span>
                 <input type="range" id="lorenzSpeed" min="0" max="1" step="any" value="0.562">
-                <span id="lorenzSpeedVal" style="width:36px;text-align:right;font-size:8.5px;font-family:ui-monospace,monospace;color:var(--cyan);">0.40x</span>
+                <span id="lorenzSpeedVal" data-value style="width:36px;text-align:right;font-size:8.5px;font-family:ui-monospace,monospace;color:var(--cyan);">0.40x</span>
               </div>
               <button class="mod-reset-btn" id="btnResetAllMod" title="Zero all 26 attenuverters">All Zero</button>
             </div>
@@ -251,7 +251,7 @@
             <div class="cap-mix-box" data-param="cap_mix" title="How much the bursts do to the sound, the heads and the Lorenz. 0% turns the capacitors off">
               <span style="font-size:7.5px;color:var(--cream-dim);font-family:ui-monospace,monospace;">MIX</span>
               <input type="range" id="capMix" min="0" max="1" step="0.01" value="0">
-              <span id="capMixVal" style="width:28px;text-align:right;font-size:7.5px;font-family:ui-monospace,monospace;color:var(--amber);font-variant-numeric:tabular-nums;">0%</span>
+              <span id="capMixVal" data-value style="width:28px;text-align:right;font-size:7.5px;font-family:ui-monospace,monospace;color:var(--amber);font-variant-numeric:tabular-nums;">0%</span>
             </div>
             <button class="mod-reset-btn" id="btnCapReset" data-param="cap_reset" style="position:relative;" title="Discharge and zero all 4 capacitors and active Brownian bursts">Cap Reset</button>
           </div>
@@ -297,7 +297,7 @@
 
           <div class="section-label" style="margin-top:auto;">
             <span>Monitor Balance</span>
-            <span id="xfReadout" style="color:var(--cyan);font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;">EVEN</span>
+            <span id="xfReadout" data-value="mix" style="color:var(--cyan);font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums;">EVEN</span>
           </div>
           <div class="sub-strip" style="margin-top:0;padding-top:8px;">
             <span style="font-size:9px;color:var(--cream-dim);">LIVE</span>
@@ -310,8 +310,8 @@
         <div class="pane">
           <div class="section-label">
             <span>Heads</span>
-            <span class="mark-time" id="markTime" data-param="mark_time"><span class="mark-dial"></span>Mark length <span class="mark-val"></span></span>
-            <span class="mark-time" id="overdubFade" data-param="overdub_fade"><span class="mark-dial"></span>Overdub fade <span class="mark-val"></span></span>
+            <span class="mark-time" id="markTime" data-param="mark_time"><span class="mark-dial"></span>Mark length <span class="mark-val" data-value></span></span>
+            <span class="mark-time" id="overdubFade" data-param="overdub_fade"><span class="mark-dial"></span>Overdub fade <span class="mark-val" data-value></span></span>
           </div>
           <div class="knob-grid-4" id="posKnobs"></div>
           <div class="knob-grid-4" id="sizeKnobs"></div>
@@ -1349,7 +1349,7 @@ document.addEventListener("DOMContentLoaded", () => {
     cell.className = "pan-att-cell";
     cell.innerHTML = `<span class="pan-att-lbl" style="color:${HEAD_COLORS[h - 1]};">H${h}<br>PAN</span>`;
     cell.appendChild(createAttenuverter(id, `H${h} Pan`));
-    cell.insertAdjacentHTML("beforeend", `<span class="pan-att-lbl">FX</span><div class="att-wrap fx-send" data-param="head${h}_send"><div class="att-dial"></div><div class="att-val"></div></div>`);
+    cell.insertAdjacentHTML("beforeend", `<span class="pan-att-lbl">FX</span><div class="att-wrap fx-send" data-param="head${h}_send"><div class="att-dial"></div><div class="att-val" data-value></div></div>`);
     const send = paramMap.get(`head${h}_send`), sendEl = cell.querySelector(".fx-send");
     const showSend = () => { sendEl.querySelector(".att-val").textContent = send.getScaledValue().toFixed(Lab.fine() ? 1 : 0); };
     Lab.plainKnob(sendEl.querySelector(".att-dial"), send, { size: 24, grab: sendEl, reset: () => resetParam(`head${h}_send`) });

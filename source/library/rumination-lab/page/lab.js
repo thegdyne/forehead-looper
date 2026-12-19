@@ -143,7 +143,7 @@ window.Lab = (() => {
   // its name's element; lamp, when asked for, is a small light beside it, lit by the class "on".
   function knob(state, options = {}) {
     const { label, badge, reset, colour = "var(--amber)", lamp = false } = said(state, options);
-    const el = make("ctrl", `${badgeHtml(badge)}<div class="ctrl-main"><div class="knob-wrap"><svg class="knob-arc" viewBox="0 0 56 56">${ticks}<path d="${arc}" fill="none" stroke="#8a6c3c" stroke-width="1.6"/><path class="arc-mod" d="${arc}" pathLength="100" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.55" stroke-dasharray="100" stroke-dashoffset="100"/><path class="arc-val" d="${arc}" pathLength="100" fill="none" stroke="${colour}" stroke-width="3" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="knob-crown"></div>${lamp ? '<div class="loop-dot"></div>' : ""}</div><div class="ctrl-label">${label}</div></div>`);
+    const el = make("ctrl", `${badgeHtml(badge)}<div class="ctrl-main"><div class="knob-wrap"><svg class="knob-arc" viewBox="0 0 56 56">${ticks}<path d="${arc}" fill="none" stroke="#8a6c3c" stroke-width="1.6"/><path class="arc-mod" d="${arc}" pathLength="100" fill="none" stroke="var(--cyan)" stroke-width="1.5" opacity="0.55" stroke-dasharray="100" stroke-dashoffset="100"/><path class="arc-val" d="${arc}" pathLength="100" fill="none" stroke="${colour}" stroke-width="3" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div class="knob-crown"></div>${lamp ? '<div class="loop-dot"></div>' : ""}</div><div class="ctrl-label" data-value>${label}</div></div>`);
     const turn = picture(el.querySelector(".knob-crown"), "knob", 43, 43);
     const ring = el.querySelector(".arc-val"), ghostRing = el.querySelector(".arc-mod"), dot = el.querySelector(".loop-dot");
     const draw = (path, n) => { path.style.strokeDashoffset = (100 * (1 - unit01(n))).toFixed(1); };
@@ -161,7 +161,7 @@ window.Lab = (() => {
   // The small black knob for an amount either side of noon, with a tag for what it listens to.
   // Put it in a knob's or a fader's el: dragging it doesn't move its parent.
   function amount(state, { tag = "", tagClass = "", text = n => Math.round(n * 200 - 100) + "%", reset = state.reset ?? null } = {}) {
-    const el = make("att-wrap", `<div class="att-top-row"><div class="att-dial"></div>${tag ? `<span class="src-badge ${tagClass}">${tag}</span>` : ""}</div><div class="att-val"></div>`);
+    const el = make("att-wrap", `<div class="att-top-row"><div class="att-dial"></div>${tag ? `<span class="src-badge ${tagClass}">${tag}</span>` : ""}</div><div class="att-val" data-value></div>`);
     const dial = el.querySelector(".att-dial"), value = el.querySelector(".att-val"), turn = picture(dial, "knob_small", 24, 24);
     follow(state, () => {
       const n = state.getNormalisedValue(), on = Math.abs(n - 0.5) > 1e-6;
@@ -186,7 +186,7 @@ window.Lab = (() => {
 
   function fader(state, options = {}) {
     const { label, badge, reset } = said(state, options);
-    const el = make("fader-ctrl", `${badgeHtml(badge)}<div class="fader-track"><div class="fader-slot"></div><div class="fader-cap mod-ghost"></div><div class="fader-cap"></div></div><div class="ctrl-label">${label}</div>`);
+    const el = make("fader-ctrl", `${badgeHtml(badge)}<div class="fader-track"><div class="fader-slot"></div><div class="fader-cap mod-ghost"></div><div class="fader-cap"></div></div><div class="ctrl-label" data-value>${label}</div>`);
     const [ghostCap, cap] = el.querySelectorAll(".fader-cap");
     const put = (c, n) => { c.style.bottom = (8 + unit01(n) * 84) + "%"; };
     for (const c of [ghostCap, cap]) picture(c, "fader_cap", 21);

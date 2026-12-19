@@ -12,6 +12,8 @@
 - **Input Mute** (CC 48), beside the input level. The loop plays on.
 - **Overdub Fade** (CC 49): each pass of overdubbing turns down what was there, from not at all
   (the default) to replacing it.
+- **Type a value:** double-click a control's name or number, type what you want ("1.5 s", "-6") and
+  press Enter. Double-clicking the control itself still resets it.
 
 ## 1.0.0
 
