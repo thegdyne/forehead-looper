@@ -124,6 +124,9 @@ inline constexpr params::BoolParameter head1Mute { "head1_mute", "H1 Mute", fals
 inline constexpr params::BoolParameter head2Mute { "head2_mute", "H2 Mute", false, 1 };
 inline constexpr params::BoolParameter head3Mute { "head3_mute", "H3 Mute", false, 1 };
 inline constexpr params::BoolParameter head4Mute { "head4_mute", "H4 Mute", false, 1 };
+// Held: CCs move knobs finely, as Shift does a drag. Added in 1.1, so its version is 2, which keeps
+// the older parameters in their places in an AU.
+inline constexpr params::BoolParameter fine { "fine", "Fine", false, 2 };
 
 // Host parameter order: floats, then stepped, then bools.
 inline constexpr std::array floats {
@@ -151,6 +154,6 @@ inline constexpr std::array bools {
     &resetKnobs1, &resetKnobs2, &resetKnobs3, &resetKnobs4, &resetMods1, &resetMods2,
     &resetMods3, &resetMods4, &clearLoop, &capTrig1, &capTrig2,
     &capTrig3, &capTrig4, &capReset, &head1Mute, &head2Mute, &head3Mute,
-    &head4Mute,
+    &head4Mute, &fine,
 };
 }

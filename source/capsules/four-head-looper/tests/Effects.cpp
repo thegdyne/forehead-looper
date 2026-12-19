@@ -133,6 +133,32 @@ TEST_CASE ("Effects: SLIP plays the input back a window later", "[capsule][effec
     CHECK (rig.left[4800 - 240] > 0.2f);
 }
 
+TEST_CASE ("ForeHead Looper: holding CC 99 makes the other CCs fine", "[capsule][midi]")
+{
+    PluginProcessor plugin;
+    plugin.prepareToPlay (rate, 64);
+    const auto mix = [&] {
+        for (const auto* p : plugin.getParameters())
+            if (dynamic_cast<const juce::RangedAudioParameter*> (p)->getParameterID() == "mix")
+                return p->getValue();
+        return -1.0f;
+    };
+    const auto send = [&] (int cc, int value) {
+        juce::AudioBuffer<float> audio (2, 64);
+        audio.clear();
+        juce::MidiBuffer midi;
+        midi.addEvent (juce::MidiMessage::controllerEvent (16, cc, value), 0);
+        plugin.processBlock (audio, midi);
+    };
+    send (107, 64);
+    send (99, 127);
+    send (107, 76);
+    CHECK (mix() == Catch::Approx (65.0f / 127.0f));
+    send (99, 0);
+    send (107, 77);
+    CHECK (mix() == Catch::Approx (66.0f / 127.0f));
+}
+
 TEST_CASE ("Effects: a CC for F1 moves the mode that is on", "[capsule][effects][midi]")
 {
     PluginProcessor plugin;

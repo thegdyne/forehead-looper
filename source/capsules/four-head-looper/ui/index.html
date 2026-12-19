@@ -142,6 +142,10 @@
   /* In the plugin: the host brings the audio and MIDI, so the mock-up's own bar and switch go. */
   .in-plugin .utility-bar, .in-plugin .midi-notice { display: none; }
   .in-plugin .audio-btn { display: none; }
+  .brand-side { display: flex; align-items: center; gap: 12px; }
+  #btnFine { display: none; }
+  .in-plugin #btnFine { display: block; }
+  #btnFine.on { background: var(--lit); color: #2a1605; text-shadow: none; box-shadow: var(--glow); }
   /* ...and the input's level and meter take the switch's place. */
   .input-strip { display: none; }
   .in-plugin .input-strip {
@@ -188,7 +192,10 @@
     <div class="cheek left"></div>
     <div class="faceplate">
       <div class="header">
-        <div class="subbrand">Rumination Lab</div>
+        <div class="brand-side">
+          <div class="subbrand">Rumination Lab</div>
+          <button type="button" class="mod-reset-btn" id="btnFine" data-param="fine" title="While this is held, the knobs on your MIDI controller move 12 times less. Give it a button: right-click, MIDI Learn. Holding the computer's Shift does the same here">Fine</button>
+        </div>
         <div class="nameplate picture"><img src="./assets/nameplate.png" alt="ForeHead Looper"></div>
         <button class="audio-btn" id="audioToggle">Audio: Off</button>
         <div class="input-strip">
@@ -493,6 +500,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "head2_mute", name: "H2 Mute", slot: "mu2", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 61 },
     { id: "head3_mute", name: "H3 Mute", slot: "mu3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 62 },
     { id: "head4_mute", name: "H4 Mute", slot: "mu4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 63 },
+    { id: "fine", name: "Fine", slot: "fine", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 99 },
     { id: "rec_auto", name: "Rec Mode", slot: "auto", type: "stepped", labels: ["Manual", "Auto Start", "Auto Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: 96 },
     { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 97 },
 
@@ -1327,6 +1335,20 @@ document.addEventListener("DOMContentLoaded", () => {
     send.valueChangedEvent.addListener(showSend);
     showSend();
     panAttRow.appendChild(cell);
+  }
+
+  // Fine: on only while it, the computer's Shift or its MIDI button is held.
+  if (plugin) {
+    const b = document.getElementById("btnFine"), s = paramMap.get("fine");
+    const hold = on => { if (on !== s.getNormalisedValue() > 0.5) s.setNormalisedValue(on ? 1 : 0); };
+    b.addEventListener("pointerdown", e => { if (e.button === 0) { b.setPointerCapture(e.pointerId); hold(true); } });
+    ["pointerup", "pointercancel"].forEach(e => b.addEventListener(e, () => hold(false)));
+    let shift = false;
+    const shiftTo = on => { if (on !== shift) { shift = on; hold(on); } };
+    window.addEventListener("keydown", e => { if (e.key === "Shift") shiftTo(true); });
+    window.addEventListener("keyup", e => { if (e.key === "Shift") shiftTo(false); });
+    window.addEventListener("blur", () => shiftTo(false));
+    s.valueChangedEvent.addListener(v => b.classList.toggle("on", v > 0.5));
   }
 
   // Mark Length: how much Mark 2 to 4 take. The same curve as Parameters.h.

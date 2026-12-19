@@ -170,6 +170,8 @@ namespace
 //   static constexpr midiSelector, midiShared      controls that share a CC: midiShared has lists of
 //                                                  parameter ids, and midiSelector (a stepped
 //                                                  parameter) says which of each list a CC moves
+//   static constexpr midiFine                      a bool parameter: while it is on, CCs move knobs
+//                                                  finely (engine/MidiLearn.h)
 //   void setTempo (beats per minute)               the host's tempo, before each process
 //   void takeMoves (out)                         calls out (parameter, value) after each process, for
 //                                                  controls the capsule moves itself
@@ -180,6 +182,8 @@ template <typename C>
 concept HasUnsaved = requires { C::notSaved.begin(); };
 template <typename C>
 concept SharesMidi = requires { C::midiShared.begin(); C::midiSelector->id; };
+template <typename C>
+concept HasMidiFine = requires { C::midiFine->id; };
 template <typename C>
 concept TakesTempo = requires (C& c) { c.setTempo (120.0); };
 template <typename C>
@@ -222,6 +226,15 @@ const void* shareMidi (std::vector<std::vector<int>>& targets, IndexOf&& indexOf
     }
     else
         return juce::ignoreUnused (targets, indexOf), nullptr;
+}
+
+template <typename C>
+constexpr const void* midiFineOf()
+{
+    if constexpr (HasMidiFine<C>)
+        return C::midiFine;
+    else
+        return nullptr;
 }
 
 template <typename C>
@@ -433,6 +446,7 @@ void PluginProcessor::receiveMidi (const juce::MidiBuffer& midi) noexcept
 {
     // Raw bytes, so nothing is built or allocated: a CC is 0xBn, controller, value.
     const auto& all = getParameters();
+    constexpr auto fine = midiFineOf<capsule::Capsule>();
     for (const auto meta : midi)
         if (meta.numBytes >= 3 && (meta.data[0] & 0xf0) == 0xb0)
             learn.handle (
@@ -445,7 +459,8 @@ void PluginProcessor::receiveMidi (const juce::MidiBuffer& midi) noexcept
                         return index;
                     const auto at = std::clamp (juce::roundToInt (value (sharedSelector)), 0, static_cast<int> (shared.size()) - 1);
                     return shared[static_cast<std::size_t> (at)];
-                });
+                },
+                fine != nullptr && value (fine) > 0.5f);
 }
 
 PluginProcessor::~PluginProcessor() = default;

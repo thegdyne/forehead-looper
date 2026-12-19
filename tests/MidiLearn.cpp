@@ -85,7 +85,7 @@ struct Engine
     {
         learn->handle (channel - 1, controller, v,
                        [this] (int target) { return values[static_cast<std::size_t> (target)]; },
-                       [this] (int target, float value) { values[static_cast<std::size_t> (target)] = value; });
+                       [this] (int target, float value) { values[static_cast<std::size_t> (target)] = value; }, {}, fine);
     }
     void teach (int target, int channel, int controller, int v)
     {
@@ -97,6 +97,7 @@ struct Engine
 
     std::unique_ptr<engine::MidiLearn> learn;
     std::vector<float> values;
+    bool fine = false;
 };
 }
 
@@ -295,6 +296,38 @@ TEST_CASE ("MIDI learn engine: one CC can drive several controls", "[midi][engin
     e.cc (1, 30, 127);
     CHECK (e[0] == Catch::Approx (1.0f));
     CHECK (e[1] == Catch::Approx (1.0f));
+}
+
+TEST_CASE ("MIDI learn engine: fine moves a knob a twelfth as far, and letting go jumps nothing", "[midi][engine]")
+{
+    constexpr auto step = 1.0f / 127.0f;
+    Engine e { { engine::MidiTarget::continuous, 0, 30 } };
+    e.cc (1, 30, 64);
+    CHECK (e[0] == Catch::Approx (64.0f * step));
+
+    e.fine = true;
+    e.cc (1, 30, 76);
+    CHECK (e[0] == Catch::Approx (65.0f * step));
+    e.cc (1, 30, 70);
+    CHECK (e[0] == Catch::Approx (64.5f * step));
+
+    // Let go: on from there at full speed, and in line again at the end.
+    e.fine = false;
+    e.cc (1, 30, 71);
+    CHECK (e[0] == Catch::Approx (65.5f * step));
+    e.cc (1, 30, 127);
+    CHECK (e[0] == Catch::Approx (1.0f));
+    e.cc (1, 30, 100);
+    CHECK (e[0] == Catch::Approx (100.0f * step));
+
+    // A knob not heard from yet only says where it is.
+    Engine fresh { { engine::MidiTarget::continuous, 0, 30 } };
+    fresh.values[0] = 0.5f;
+    fresh.fine = true;
+    fresh.cc (1, 30, 127);
+    CHECK (fresh[0] == Catch::Approx (0.5f));
+    fresh.cc (1, 30, 115);
+    CHECK (fresh[0] == Catch::Approx (0.5f - step));
 }
 
 TEST_CASE ("MIDI learn engine: arming another control disarms the first", "[midi][engine]")

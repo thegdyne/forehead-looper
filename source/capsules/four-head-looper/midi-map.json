@@ -118,6 +118,7 @@
     {"id": "head1_mute", "name": "H1 Mute", "kind": "toggle", "cc": 60},
     {"id": "head2_mute", "name": "H2 Mute", "kind": "toggle", "cc": 61},
     {"id": "head3_mute", "name": "H3 Mute", "kind": "toggle", "cc": 62},
-    {"id": "head4_mute", "name": "H4 Mute", "kind": "toggle", "cc": 63}
+    {"id": "head4_mute", "name": "H4 Mute", "kind": "toggle", "cc": 63},
+    {"id": "fine", "name": "Fine", "kind": "toggle", "cc": 99, "reaction": "momentary"}
   ]
 }

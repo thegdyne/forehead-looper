@@ -73,7 +73,8 @@ A capsule whose page shows one control for several parameters lists them in `mid
 stepped parameter that picks between them in `midiSelector`: a CC for any of them then moves the
 one that is picked. A capsule with `setTempo` is given the host's tempo before each `process`.
 One with `takeMoves` is asked after each `process` which parameters it wants set, and the plugin
-sets them as it does for a CC.
+sets them as it does for a CC. While a capsule's `midiFine` parameter is on, CCs move knobs finely
+(`MidiLearn::turn`).
 
 ## UI
 

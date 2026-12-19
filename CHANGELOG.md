@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fine MIDI control:** hold FINE (CC 99) and your controller's knobs move 12 times less. The
+  computer's Shift does it too, while the plugin's window has the keyboard.
+
 ## 1.0.0
 
 First release.

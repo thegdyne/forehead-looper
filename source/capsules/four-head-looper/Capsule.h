@@ -61,7 +61,9 @@ public:
         param::resetKnobs1.id, param::resetKnobs2.id, param::resetKnobs3.id, param::resetKnobs4.id,
         param::resetMods1.id, param::resetMods2.id, param::resetMods3.id, param::resetMods4.id,
         param::capTrig1.id, param::capTrig2.id, param::capTrig3.id, param::capTrig4.id, param::capReset.id,
+        param::fine.id,
     };
+    static constexpr const params::BoolParameter* midiFine = &param::fine;
 
     // One control on the page, three parameters: a CC for any of them moves the one whose mode is
     // on, so F1 to F6, B1 to B3 and Type always do what the page shows.
