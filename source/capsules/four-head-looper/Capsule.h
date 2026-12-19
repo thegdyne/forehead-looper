@@ -80,7 +80,7 @@ public:
         // As the page does: the middle of an attenuverter is off.
         const auto amount = [&] (const auto& attenuverter) {
             const auto value = get (attenuverter) / 100.0f;
-            return std::abs (value) < 0.03f ? 0.0f : value;
+            return std::abs (value) < 0.01f ? 0.0f : value;
         };
         const auto modulation = [&] (const auto& pos, const auto& size, const auto& pitch, const auto& vol, const auto& pan) {
             return HeadModulation { amount (pos), amount (size), amount (pitch), amount (vol), amount (pan) };
@@ -279,8 +279,9 @@ private:
             auto& head = loop.heads[h];
             const auto& by = settings.modulation[h];
             const auto source = [&] (std::size_t i) { return sources[(h + i) % sources.size()]; };
-            // A CC has no exact centre: 64 of 127 is a little sharp. Near enough to none is none.
-            if (std::abs (head.semitones) < 0.2f)
+            // A CC has no exact centre: 64 of 127 is a little sharp, and means none. Any other small
+            // detune is meant.
+            if (std::abs (head.semitones - pitches[h]->maximum / 127.0f) < 0.001f)
                 head.semitones = 0.0f;
             move (head.position, by.position, source (0), positions[h]->minimum / 100.0f, positions[h]->maximum / 100.0f);
             move (head.size, by.size, source (1), -1.0f, 1.0f);

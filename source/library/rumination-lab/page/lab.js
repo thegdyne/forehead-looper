@@ -41,8 +41,8 @@ window.Lab = (() => {
       text() {
         const v = self.getScaledValue();
         if (labels) return labels[v];
-        if (unit === "%") return Math.round(max <= 1 ? v * 100 : v) + "%";
-        return v.toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2) + (unit ? " " + unit : "");
+        if (unit === "%") return (max <= 1 ? v * 100 : v).toFixed(fine() ? 1 : 0) + "%";
+        return v.toFixed(Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 && !fine() ? 1 : 2) + (unit ? " " + unit : "");
       },
       valueChangedEvent: { addListener: fn => listeners.add(fn) }
     };
@@ -94,22 +94,40 @@ window.Lab = (() => {
   // Calls move(event, the event it began with) while the pointer is down, wherever it goes.
   function dragging(el, begin) {
     el.addEventListener("pointerdown", e => {
+      if (e.button !== 0 || e.ctrlKey) return;   // the right button is for MIDI learn
       e.preventDefault();
       const move = begin(e);
-      const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerup", up);
+      const up = () => {
+        for (const [name, fn] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.removeEventListener(name, fn);
+        fineNow = false;
+      };
+      for (const [name, fn] of [["pointermove", move], ["pointerup", up], ["pointercancel", up]]) window.addEventListener(name, fn);
     });
   }
 
-  // Drag up for more: `travel` pixels from end to end, `fine` with Shift. Double-click resets.
-  function turns(el, state, travel, fine, reset) {
-    dragging(el, e => {
-      const from = e.clientY, at = state.getNormalisedValue();
-      return ev => state.setNormalisedValue(at + (from - ev.clientY) / (ev.shiftKey ? fine : travel));
-    });
+  // Shift makes every drag `fineBy` times finer. It can be pressed or let go at any point of the
+  // drag: each movement counts for what Shift was then, so nothing jumps. fine() is whether a
+  // control is being moved that way now, so a readout can show more of the number.
+  const fineBy = 12;
+  let fineNow = false;
+  const fine = () => fineNow;
+  function nudges(e, state, along) {
+    let last = along(e), at = state.getNormalisedValue();
+    return ev => {
+      const now = along(ev);
+      fineNow = ev.shiftKey;
+      at = unit01(at + (now - last) / (fineNow ? fineBy : 1));
+      last = now;
+      state.setNormalisedValue(at);
+    };
+  }
+
+  // Drag up for more: `travel` pixels from end to end. Double-click resets.
+  function turns(el, state, travel, reset) {
+    dragging(el, e => nudges(e, state, ev => -ev.clientY / travel));
+    el.title = "Hold Shift while dragging for fine control";
     if (!reset) return;
-    el.title = "Double-click to reset";
+    el.title += ". Double-click to reset";
     el.addEventListener("dblclick", reset);
   }
 
@@ -135,7 +153,7 @@ window.Lab = (() => {
       dot.addEventListener("pointerdown", e => e.stopPropagation());
     }
     follow(state, () => { const n = state.getNormalisedValue(); turn(n); draw(ring, n); draw(ghostRing, n); });
-    turns(el, state, 320, 2400, reset);
+    turns(el, state, 320, reset);
     belongs(el, state, el.querySelector(".ctrl-label"));
     return { el, label: el.querySelector(".ctrl-label"), lamp: dot, ghost: n => draw(ghostRing, n) };
   }
@@ -154,7 +172,7 @@ window.Lab = (() => {
     });
     el.addEventListener("pointerdown", e => e.stopPropagation());
     el.addEventListener("dblclick", e => e.stopPropagation());
-    turns(el, state, 220, 1000, reset);
+    turns(el, state, 220, reset);
     belongs(el, state);
     return { el };
   }
@@ -163,7 +181,7 @@ window.Lab = (() => {
   function plainKnob(el, state, { size = 27, reset = null, grab = el } = {}) {
     const turn = picture(el, "knob", size, size);
     follow(state, () => turn(state.getNormalisedValue()));
-    turns(grab, state, 320, 2400, reset);
+    turns(grab, state, 320, reset);
   }
 
   function fader(state, options = {}) {
@@ -173,9 +191,20 @@ window.Lab = (() => {
     const put = (c, n) => { c.style.bottom = (8 + unit01(n) * 84) + "%"; };
     for (const c of [ghostCap, cap]) picture(c, "fader_cap", 21);
     follow(state, () => { put(cap, state.getNormalisedValue()); put(ghostCap, state.getNormalisedValue()); });
-    turns(el, state, 180, 1200, reset);
+    turns(el, state, 180, reset);
     belongs(el, state, el.querySelector(".ctrl-label"));
     return { el, label: el.querySelector(".ctrl-label"), ghost: n => put(ghostCap, n) };
+  }
+
+  // Drag along `track`, whose ends are `edge` pixels in. A press moves the control there, unless
+  // Shift is down: then it stays, and moves finely.
+  function slides(el, track, state, edge = 0) {
+    dragging(el, e => {
+      const box = track.getBoundingClientRect(), inset = edge * box.width / track.offsetWidth;
+      const along = ev => (ev.clientX - box.left - inset) / (box.width - 2 * inset);
+      if (!e.shiftKey) state.setNormalisedValue(unit01(along(e)));
+      return nudges(e, state, along);
+    });
   }
 
   // Across, in a wrapper the page has. The cap goes where it is pressed.
@@ -186,17 +215,22 @@ window.Lab = (() => {
     const cap = el.querySelector(".xfader-cap"), track = el.querySelector(".xfader-track");
     picture(cap, "slider_cap", 26);
     follow(state, () => { cap.style.left = (state.getNormalisedValue() * 100) + "%"; });
-    dragging(el, e => {
-      const { left, width } = track.getBoundingClientRect(), move = ev => state.setNormalisedValue((ev.clientX - left) / width);
-      move(e);
-      return move;
-    });
+    slides(el, track, state);
     if (reset) el.addEventListener("dblclick", reset);
     belongs(el, state);
   }
 
-  // Fills the slot of an <input type="range"> up to its cap. The stylesheet does the rest.
+  // Fills the slot of an <input type="range"> up to its cap. The stylesheet does the rest. The
+  // browser's own dragging has no fine control, so it is dragged like the others.
   function slider(input) {
+    const span = input.max - input.min;
+    input.step = "any";
+    input.title ||= "Hold Shift while dragging for fine control";
+    input.addEventListener("mousedown", e => e.preventDefault());
+    slides(input, input, {
+      getNormalisedValue: () => (input.value - input.min) / span,
+      setNormalisedValue: v => { input.value = Number(input.min) + v * span; input.dispatchEvent(new Event("input", { bubbles: true })); }
+    }, 5);
     const paint = () => input.style.setProperty("--fill", (input.value - input.min) / (input.max - input.min));
     input.addEventListener("input", paint);
     paint();
@@ -359,5 +393,5 @@ window.Lab = (() => {
     scale();
   }
 
-  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slider, pill, button, choice, capacitor, lorenz, reading, meter, fit };
+  return { control, controls, picture, knob, amount, plainKnob, fader, crossfader, slides, slider, fine, pill, button, choice, capacitor, lorenz, reading, meter, fit };
 })();
