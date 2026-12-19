@@ -26,7 +26,7 @@
     <div><div id="meter" style="width:110px;"></div></div>
   </div>
 
-  <div class="display" style="height: 340px;"><canvas id="screen" width="2012" height="652"></canvas></div>
+  <div class="display" style="height: 388px;"><canvas id="screen" width="2012" height="748"></canvas></div>
 
   <div class="plate"><div class="controls big" id="performRow"></div></div>
 
@@ -68,24 +68,66 @@ const c = Lab.controls([
 
 <!-- ===== WIRING ===== -->
 <script>
+// The line along the bottom of the screen: what a control does as it is now set, while the mouse is on
+// it or for a few seconds after it moves (from MIDI too); otherwise what Canon needs next.
+const quiet = () => `${c.gap.getScaledValue().toFixed(1)} s`, number = () => Math.round(c.gather.getScaledValue()) + 1;
+const HELP = {
+  sensitivity: () => "Moves the red line. Up: it needs a louder voice, and ignores the room. Down: it hears quieter speech, and more noise.",
+  gap: () => `How long he has to stop before a phrase ends: ${quiet()}. Shorter stops stay inside the phrase.` + (c.answers.getScaledValue() < 0.5 ? " Also the space between answers." : ""),
+  level: () => "How loud the answers are. It doesn't change what is recorded.",
+  gather: () => number() === 1 ? "It answers after every phrase." : `It stays silent for ${number()} phrases, then gives ${number()} answers, then starts again.`,
+  answers: () => c.answers.getScaledValue() < 0.5 ? `All the answers play by themselves, ${quiet()} apart.` : `Each answer waits for him to speak and then stop for ${quiet()}. What he says is only a cue, not recorded.`,
+  transform: () => ["Answers in his own voice, untouched.", "Answers an octave lower.", "Answers with the phrase backwards.", "Answers like a voice down a phone line.", "Answers through a mic pushed too hard, with a growl under it. Grit sets how much."][Math.round(c.transform.getScaledValue())],
+  grit: () => Math.round(c.transform.getScaledValue()) === 4 ? "How torn up Guttural is. Left: close to his voice. Right: crushed, growling and hissing." : "Only works on Guttural, which isn't chosen at the moment.",
+  random: () => c.random.isOn() ? "On: picks from every phrase on the right, older ones too, and none twice in a turn." : "Off: plays back the latest phrases in the order he said them.",
+  dry: () => c.dry.isOn() ? "On: his live voice comes out too. Turn it off with speakers, or it can howl." : "Off: only the answers come out. Turn it on to hear his live voice as well, on headphones.",
+  answer: () => "Answers straight away with the phrases it has so far. While it is answering, skips to the next one.",
+  hold: () => c.hold.isOn() ? "On: every answer is the phrase marked HELD. Press again to let it go." : "Keeps the last phrase it played, and makes that every answer, like a refrain.",
+  shut_up: () => "Stops the answers now and goes back to listening. The phrases are kept.",
+  clear: () => "Deletes every phrase, and the one being recorded. There is no undo. The \u00d7 on a lane deletes just that one."
+};
+const NAMES = { gather: "Phrases", answers: "Answers", grit: "Guttural grit" };
+let under = "", moved = "", movedUntil = 0;
+function explain(id, el) {
+  el.addEventListener("pointerenter", () => { under = id; });
+  el.addEventListener("pointerleave", () => { if (under === id) under = ""; });
+}
+for (const id of Object.keys(HELP)) c[id].valueChangedEvent.addListener(() => { moved = id; movedUntil = performance.now() + 5000; });
+
+function needs() {
+  const each = c.answers.getScaledValue() >= 0.5, more = view.total - view.done;
+  if (!view.running) return "Put headphones on, press Mic / interface and speak. Or press Test voice to watch it work. Hover over any control to see what it does.";
+  if (view.state === 3) {
+    if (view.done >= view.total) return "Now it goes back to listening, and the count starts again.";
+    return each ? `Say something, then stop for ${quiet()}, to get the next answer. Answer Now plays it without waiting.`
+                : "Nothing he says now is recorded, so he can talk over it. Shut Up ends it early.";
+  }
+  if (view.state === 2) return "Speak again before the bar fills to carry on with the same phrase.";
+  if (view.state === 1) return view.taking > 12 ? "It can't find a pause. With nobody talking, the VOICE bar has to sit left of the red line: raise Sensitivity until it does."
+                                                : `Stop for ${quiet()} to end the phrase. If that feels slow, turn Gap down.`;
+  if (performance.now() < faintUntil) return "It can hear something, but too quietly. Speak up, get closer to the mic, or lower Sensitivity.";
+  return `Needs ${more} more phrase${more === 1 ? "" : "s"} before it answers. A phrase is some speech, then ${quiet()} of quiet.` + (view.lanes.length ? " Or press Answer Now." : "");
+}
+let faint = 0, faintUntil = 0;   // sound that keeps coming close to the red line without passing it
+
 const put = (id, part) => { document.getElementById(id).appendChild(part.el); return part; };
-for (const id of ["answer", "hold", "shut_up"]) put("performRow", Lab.button(c[id]));
-for (const id of ["sensitivity", "gap", "level"]) put("faderRow", Lab.fader(c[id]));
-for (const id of ["gather", "answers", "transform"]) put(id, Lab.choice(c[id]));
+for (const id of ["answer", "hold", "shut_up"]) explain(id, put("performRow", Lab.button(c[id])).el);
+for (const id of ["sensitivity", "gap", "level"]) explain(id, put("faderRow", Lab.fader(c[id])).el);
+for (const id of ["gather", "answers", "transform"]) explain(id, put(id, Lab.choice(c[id])).el);
 Lab.crossfader(document.getElementById("gritRow"), c.grit);
-put("dryRow", Lab.button(c.random));
-put("dryRow", Lab.button(c.dry));
-put("dryRow", Lab.button(c.clear));
+explain("grit", document.getElementById("gritRow").parentElement);
+for (const id of ["random", "dry", "clear"]) explain(id, put("dryRow", Lab.button(c[id])).el);
 c.clear.valueChangedEvent.addListener(() => { if (c.clear.isOn()) c.hold.setNormalisedValue(0); });
 const hitMeter = Lab.meter(document.getElementById("meter"), 2);
 Lab.fit(document.getElementById("panel"), 40, 100);
 
 const screen = document.getElementById("screen"), ctx = screen.getContext("2d");
+const TALL = 652;   // the screen above the help line
 const STATES = ["LISTENING", "RECORDING", "PAUSE", "ANSWERING"], COLOURS = ["#b9a87f", "#6fcfe6", "#ffb53a", "#ff7a4c"];
 let view = { running: false, state: 0, speaking: false, db: -70, threshold: -35, gap: 0, done: 0, total: 4, lanes: [] };
-const text = (words, x, y, size, colour, weight = 500, align = "left") => {
+const text = (words, x, y, size, colour, weight = 500, align = "left", widest = 2000) => {
   ctx.font = `${weight} ${size}px "Avenir Next", "Gill Sans", Carlito, sans-serif`;
-  ctx.textAlign = align; ctx.fillStyle = colour; ctx.fillText(words, x, y);
+  ctx.textAlign = align; ctx.fillStyle = colour; ctx.fillText(words, x, y, widest);
 };
 // What is going on, and what it is waiting for, in words.
 function saying() {
@@ -107,7 +149,7 @@ function saying() {
 let over = 0, forget = 0;
 function crossAt(e) {
   const r = screen.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * screen.width, y = (e.clientY - r.top) / r.height * screen.height;
-  return x > screen.width - 124 && x < screen.width - 50 ? view.lanes[Math.floor((y - 20) / ((screen.height - 40) / 8))] : undefined;
+  return x > screen.width - 124 && x < screen.width - 50 ? view.lanes[Math.floor((y - 20) / ((TALL - 40) / 8))] : undefined;
 }
 screen.addEventListener("pointermove", e => { over = crossAt(e)?.number ?? 0; screen.style.cursor = over ? "pointer" : ""; });
 screen.addEventListener("pointerleave", () => { over = 0; });
@@ -124,10 +166,21 @@ function draw() {
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#12120e"; ctx.fillRect(0, 0, W, H);
 
+  // The help line.
+  const id = under || (performance.now() < movedUntil ? moved : "");
+  ctx.fillStyle = "#26231b"; ctx.fillRect(0, TALL, W, H - TALL);
+  let from = 50;
+  if (id) {
+    const name = (NAMES[id] ?? c[id].name).toUpperCase();
+    text(name, from, TALL + 61, 34, "#ffb53a", 700);
+    from += ctx.measureText(name).width + 28;
+  }
+  text(id ? HELP[id]() : needs(), from, TALL + 61, 34, "#f2e8cc", 500, "left", W - 50 - from);
+
   // What it is doing, to be read from across a stage.
   text(STATES[view.state], 50, 160, 124, colour, 700);
   text(`${view.done}/${view.total}`, 950, 160, 124, colour, 700, "right");
-  text(saying(), 54, 222, 36, "#f2e8cc");
+  text(saying(), 54, 222, 36, "#f2e8cc", 500, "left", 896);
 
   // The silence filling up to an answer.
   ctx.fillStyle = "#26231b"; ctx.fillRect(50, 262, 900, 84);
@@ -144,7 +197,7 @@ function draw() {
   text(`${Math.round(view.threshold)} dB`, across(view.threshold), 590, 30, "#ff5a3c", 500, "center");
 
   // The phrases, newest first. Bright: gathered this time round, or still to be played.
-  const left = 1050, wide = W - left - 50, tall = (H - 40) / 8;
+  const left = 1050, wide = W - left - 50, tall = (TALL - 40) / 8;
   for (let i = 0; i < 8; i++) {
     const lane = view.lanes[i], y = 20 + i * tall, middle = y + tall / 2;
     ctx.globalAlpha = 1;
@@ -169,6 +222,10 @@ draw();
 Lab.sketch(c, (shown, peak) => {
   hitMeter(peak.out);
   if (shown.view) view = { running: true, ...shown.view };
+  const close = view.state === 0 && view.db > view.threshold - 14;
+  faint = close ? Math.min(40, faint + 1) : view.state === 0 ? Math.max(0, faint - 0.5) : 0;
+  if (faint >= 40) faintUntil = performance.now() + 3000;
+  if (view.state !== 0) faintUntil = 0;
 }, { test: "voice" });
 
 // A mic with Dry on and speakers is a howl waiting to happen, so Dry goes off with the mic. Turn it
