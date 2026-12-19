@@ -12,18 +12,18 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 
 | Control | Id | Type | Range | Default |
 |---|---|---|---|---|
-| Rev Size | `rev_size` | Knob | 0.5 to 2 x | 1 x |
+| Rev Size | `rev_size` | Knob | 0.5 to 2 x | 1.3 x |
 | Rev Decay | `rev_decay` | Knob | 0.5 to 2 x | 1 x |
-| Rev Pre-Delay | `rev_predelay` | Knob | 0 to 100 ms | 25.6 ms |
-| Rev Hi Cut | `rev_tone` | Knob | 0 to 100 % | 70 % |
-| Rev Shimmer | `rev_shim` | Knob | 0 to 100 % | 40 % |
-| Rev Wet Mix | `rev_amt` | Knob | 0 to 100 % | 35 % |
+| Rev Pre-Delay | `rev_predelay` | Knob | 0 to 100 ms | 0 ms |
+| Rev Hi Cut | `rev_tone` | Knob | 0 to 100 % | 100 % |
+| Rev Shimmer | `rev_shim` | Knob | 0 to 100 % | 50 % |
+| Rev Wet Mix | `rev_amt` | Knob | 0 to 100 % | 50 % |
 | Dly Time | `dly_time` | Knob | 20 to 1500 ms | 340 ms |
 | Dly Feedback | `dly_feedback` | Knob | 0 to 95 % | 52 % |
 | Dly Ping-Pong | `dly_pingpong` | Knob | 0 to 100 % | 55 % |
 | Dly Damping | `dly_damping` | Knob | 0 to 100 % | 82 % |
 | Dly Flutter | `dly_flutter` | Knob | 0 to 100 % | 18 % |
-| Dly Wet Mix | `dly_amt` | Knob | 0 to 100 % | 55 % |
+| Dly Wet Mix | `dly_amt` | Knob | 0 to 100 % | 35 % |
 | Slip Time | `slip_time` | Knob | 3 to 500 ms | 80 ms |
 | Slip Feedback | `slip_feedback` | Knob | 0 to 95 % | 30 % |
 | Slip Pitch | `slip_pitch` | Knob | -12 to 12 st | 0 st |
@@ -31,24 +31,24 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Slip Harmony | `slip_harmony` | Knob | 0 to 100 % | 60 % |
 | Slip Wet Mix | `slip_amt` | Knob | 0 to 100 % | 55 % |
 | H1 Pos | `head1_pos` | Knob | 0 to 100 % | 0 % |
-| H2 Pos | `head2_pos` | Knob | -50 to 50 % | 0 % |
-| H3 Pos | `head3_pos` | Knob | -50 to 50 % | 0 % |
-| H4 Pos | `head4_pos` | Knob | -80 to 25 % | 0 % |
+| H2 Pos | `head2_pos` | Knob | -50 to 50 % | -50 % |
+| H3 Pos | `head3_pos` | Knob | -50 to 50 % | -50 % |
+| H4 Pos | `head4_pos` | Knob | -80 to 25 % | -80 % |
 | H1 Size | `head1_size` | Knob | -100 to 100 % | 100 % |
-| H2 Size | `head2_size` | Knob | -100 to 100 % | 56 % |
-| H3 Size | `head3_size` | Knob | -100 to 100 % | -56 % |
-| H4 Size | `head4_size` | Knob | -100 to 100 % | 56 % |
+| H2 Size | `head2_size` | Knob | -100 to 100 % | 100 % |
+| H3 Size | `head3_size` | Knob | -100 to 100 % | 100 % |
+| H4 Size | `head4_size` | Knob | -100 to 100 % | 100 % |
 | H1 Pitch | `head1_pitch` | Knob | -12 to 12 st | 0 st |
 | H2 Pitch | `head2_pitch` | Knob | -24 to 24 st | 0 st |
 | H3 Pitch | `head3_pitch` | Knob | -24 to 24 st | 0 st |
 | H4 Pitch | `head4_pitch` | Knob | -24 to 24 st | 0 st |
-| H1 Vol | `head1_vol` | Knob | 0 to 100 % | 85 % |
-| H2 Vol | `head2_vol` | Knob | 0 to 100 % | 85 % |
-| H3 Vol | `head3_vol` | Knob | 0 to 100 % | 85 % |
-| H4 Vol | `head4_vol` | Knob | 0 to 100 % | 85 % |
+| H1 Vol | `head1_vol` | Knob | 0 to 100 % | 100 % |
+| H2 Vol | `head2_vol` | Knob | 0 to 100 % | 100 % |
+| H3 Vol | `head3_vol` | Knob | 0 to 100 % | 100 % |
+| H4 Vol | `head4_vol` | Knob | 0 to 100 % | 100 % |
 | Monitor Balance | `mix` | Knob | 0 to 100 % | 50 % |
-| Lorenz Speed | `lorenz_speed` | Knob | 0.1 to 4 x | 0.9 x |
-| Capacitor Mix | `cap_mix` | Knob | 0 to 100 % | 100 % |
+| Lorenz Speed | `lorenz_speed` | Knob | 0 to 4 x | 0.4 x |
+| Capacitor Mix | `cap_mix` | Knob | 0 to 100 % | 0 % |
 | F1 Mod | `mod_f1` | Knob | -100 to 100 % | 0 % |
 | F2 Mod | `mod_f2` | Knob | -100 to 100 % | 0 % |
 | F3 Mod | `mod_f3` | Knob | -100 to 100 % | 0 % |

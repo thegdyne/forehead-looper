@@ -433,6 +433,6 @@ TEST_CASE ("Looper: in the plugin, with the input from the host and REC from a M
     block (0.0f, 127);
     block (0.0f, 0);
     block (0.0f, -1);
-    CHECK (audio.getSample (0, 240) == Catch::Approx (0.5f * 0.5f).epsilon (0.001));
-    CHECK (audio.getSample (1, 240) == Catch::Approx (0.5f * 0.5f).epsilon (0.001));
+    CHECK (audio.getSample (0, 240) == Catch::Approx (0.5f).epsilon (0.001));
+    CHECK (audio.getSample (1, 240) == Catch::Approx (0.5f).epsilon (0.001));
 }

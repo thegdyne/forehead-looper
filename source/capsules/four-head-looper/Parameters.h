@@ -8,12 +8,12 @@
 // parameters here, one per mode (REV, DLY, SLIP), so each mode keeps its own settings.
 namespace capsule::param
 {
-inline constexpr params::FloatParameter revSize { "rev_size", "Rev Size", 0.5f, 2.0f, 1.0f, 1.0f, "x", 1 };
+inline constexpr params::FloatParameter revSize { "rev_size", "Rev Size", 0.5f, 2.0f, 1.25f, 1.0f, "x", 1 };
 inline constexpr params::FloatParameter revDecay { "rev_decay", "Rev Decay", 0.5f, 2.0f, 1.0f, 1.0f, "x", 1 };
-inline constexpr params::FloatParameter revPredelay { "rev_predelay", "Rev Pre-Delay", 0.0f, 100.0f, 25.6f, 1.0f, "ms", 1 };
-inline constexpr params::FloatParameter revTone { "rev_tone", "Rev Hi Cut", 0.0f, 100.0f, 70.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter revShim { "rev_shim", "Rev Shimmer", 0.0f, 100.0f, 40.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter revAmt { "rev_amt", "Rev Wet Mix", 0.0f, 100.0f, 35.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter revPredelay { "rev_predelay", "Rev Pre-Delay", 0.0f, 100.0f, 0.0f, 1.0f, "ms", 1 };
+inline constexpr params::FloatParameter revTone { "rev_tone", "Rev Hi Cut", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter revShim { "rev_shim", "Rev Shimmer", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter revAmt { "rev_amt", "Rev Wet Mix", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyTime { "dly_time", "Dly Time", 20.0f, 1500.0f, 340.0f, 1.0f, "ms", 1 };
 inline constexpr params::FloatParameter dlyFeedback { "dly_feedback", "Dly Feedback", 0.0f, 95.0f, 52.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyPingpong { "dly_pingpong", "Dly Ping-Pong", 0.0f, 100.0f, 55.0f, 1.0f, "%", 1 };
@@ -38,13 +38,13 @@ inline constexpr params::FloatParameter head1Pitch { "head1_pitch", "H1 Pitch", 
 inline constexpr params::FloatParameter head2Pitch { "head2_pitch", "H2 Pitch", -24.0f, 24.0f, 0.0f, 1.0f, "st", 1 };
 inline constexpr params::FloatParameter head3Pitch { "head3_pitch", "H3 Pitch", -24.0f, 24.0f, 0.0f, 1.0f, "st", 1 };
 inline constexpr params::FloatParameter head4Pitch { "head4_pitch", "H4 Pitch", -24.0f, 24.0f, 0.0f, 1.0f, "st", 1 };
-inline constexpr params::FloatParameter head1Vol { "head1_vol", "H1 Vol", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter head2Vol { "head2_vol", "H2 Vol", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter head3Vol { "head3_vol", "H3 Vol", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter head4Vol { "head4_vol", "H4 Vol", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter head1Vol { "head1_vol", "H1 Vol", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter head2Vol { "head2_vol", "H2 Vol", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter head3Vol { "head3_vol", "H3 Vol", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter head4Vol { "head4_vol", "H4 Vol", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter mix { "mix", "Monitor Balance", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter lorenzSpeed { "lorenz_speed", "Lorenz Speed", 0.001f, 4.0f, 0.85f, 0.25f, "x", 1 };
-inline constexpr params::FloatParameter capMix { "cap_mix", "Capacitor Mix", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter lorenzSpeed { "lorenz_speed", "Lorenz Speed", 0.001f, 4.0f, 0.4f, 0.25f, "x", 1 };
+inline constexpr params::FloatParameter capMix { "cap_mix", "Capacitor Mix", 0.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter modF1 { "mod_f1", "F1 Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter modF2 { "mod_f2", "F2 Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter modF3 { "mod_f3", "F3 Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
