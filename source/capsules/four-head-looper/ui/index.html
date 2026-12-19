@@ -311,7 +311,7 @@
           <div class="section-label">
             <span>Heads</span>
             <span class="mark-time" id="markTime" data-param="mark_time"><span class="mark-dial"></span>Mark length <span class="mark-val"></span></span>
-            <span>Dot: Loop on / off</span>
+            <span class="mark-time" id="overdubFade" data-param="overdub_fade"><span class="mark-dial"></span>Overdub fade <span class="mark-val"></span></span>
           </div>
           <div class="knob-grid-4" id="posKnobs"></div>
           <div class="knob-grid-4" id="sizeKnobs"></div>
@@ -503,6 +503,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "head4_send", name: "H4 FX Send", slot: "fx4", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 70 },
     { id: "mark_time", name: "Mark Length", slot: "mt", type: "float", min: 0, max: 1, def: 0.54645, unit: "", kind: "continuous", cc: 95 },   // a position: see showMarkTime
     { id: "tempo", name: "Tempo", slot: "bpm", type: "float", min: 40, max: 240, def: 120, unit: "", kind: "continuous", cc: null },   // used when the host has none
+    { id: "overdub_fade", name: "Overdub Fade", slot: "odf", type: "float", min: 0, max: 100, def: 0, unit: "%", kind: "continuous", cc: 49 },
     { id: "head1_mute", name: "H1 Mute", slot: "mu1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 60 },
     { id: "head2_mute", name: "H2 Mute", slot: "mu2", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 61 },
     { id: "head3_mute", name: "H3 Mute", slot: "mu3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 62 },
@@ -1391,6 +1392,16 @@ document.addEventListener("DOMContentLoaded", () => {
     el.title = "How much Mark 2 to 4 take: the sound just before you press (10 ms to 5 s, at most half the loop). Set it before you mark; after that, use the head's Size. Shift-drag fine, dbl-click 1.5s";
     s.valueChangedEvent.addListener(showMarkTime);
     showMarkTime();
+  }
+
+  // Overdub Fade: how much of the loop each pass of overdubbing takes away
+  {
+    const el = document.getElementById("overdubFade"), s = paramMap.get("overdub_fade"), val = el.querySelector(".mark-val");
+    const showFade = () => { const v = s.getScaledValue(); val.textContent = v < 0.05 ? "OFF" : `${v.toFixed(Lab.fine() ? 1 : 0)}%`; };
+    Lab.plainKnob(el.querySelector(".mark-dial"), s, { size: 18, grab: el, reset: () => resetParam("overdub_fade") });
+    el.title = "While you overdub, each time round turns down what was already there. OFF: layers add up. 100%: what you play replaces it. Shift-drag fine, dbl-click off";
+    s.valueChangedEvent.addListener(showFade);
+    showFade();
   }
 
   // Build Capacitor Bank (C1-C4)

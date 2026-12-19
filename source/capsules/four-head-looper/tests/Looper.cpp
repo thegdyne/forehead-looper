@@ -141,6 +141,35 @@ TEST_CASE ("Looper: overdubs land on what is heard and come back every pass", "[
     CHECK (rig.out[500] == Catch::Approx (0.5f));
 }
 
+TEST_CASE ("Looper: Overdub Fade turns the loop down each pass, and only while overdubbing", "[capsule][looper]")
+{
+    Rig rig;
+    rig.settings.loop.record = true;
+    rig.run (9600, [] (int) { return 0.5f; });
+    rig.settings.loop.record = false;
+    rig.settings.loop.overdubFade = 0.5f;
+    rig.quiet (9600);
+    rig.quiet (9600);
+    CHECK (rig.out[5000] == Catch::Approx (0.5f));
+
+    rig.settings.loop.record = true;
+    rig.quiet (9600);
+    CHECK (rig.out[5000] == Catch::Approx (0.5f));   // what was there is heard, then turned down
+    rig.settings.loop.record = false;
+    rig.quiet (9600);
+    CHECK (rig.out[5000] == Catch::Approx (0.25f).epsilon (0.001));
+    CHECK (biggest (rig.live()["wave"]) < 0.35f);    // and the page shows it
+
+    // All the way: what is played replaces it.
+    rig.settings.loop.overdubFade = 1.0f;
+    rig.quiet (9600);
+    rig.settings.loop.record = true;
+    rig.run (9600, [] (int) { return 0.125f; });
+    rig.settings.loop.record = false;
+    rig.quiet (9600);
+    CHECK (rig.out[5000] == Catch::Approx (0.125f).epsilon (0.001));
+}
+
 TEST_CASE ("Looper: an overdub across the join is whole", "[capsule][looper]")
 {
     Rig rig;

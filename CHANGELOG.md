@@ -10,6 +10,8 @@
 - **See your marks:** press Mark during a recording and its box appears on the screen straight away,
   around the moment it will loop.
 - **Input Mute** (CC 48), beside the input level. The loop plays on.
+- **Overdub Fade** (CC 49): each pass of overdubbing turns down what was there, from not at all
+  (the default) to replacing it.
 
 ## 1.0.0
 

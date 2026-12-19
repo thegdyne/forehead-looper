@@ -15,8 +15,9 @@
 // The loop buffer and its four playback heads. Mono, up to five minutes.
 //
 // REC on with no loop records one; REC off ends it there, and that is the loop: every head whose
-// Loop is on starts. REC on after that overdubs, adding to what is there. At five minutes the
-// loop closes by itself. Clear empties it; with REC still on, a new recording starts at once.
+// Loop is on starts. REC on after that overdubs, adding to what is there; with
+// overdubFade, each pass also turns down what was there. At five minutes the loop closes by
+// itself. Clear empties it; with REC still on, a new recording starts at once.
 //
 // Hands free (Auto), REC on with no loop waits instead, and the recording starts when the input
 // reaches the threshold, a moment before it so the attack is kept. With Auto::startStop it also
@@ -63,6 +64,7 @@ public:
         Auto automatic = Auto::off;
         float threshold = 0.016f;   // a level, not dB
         std::array<HeadSettings, headCount> heads;
+        float overdubFade = 0.0f;   // how much of the loop a pass of overdubbing takes away: 0 none, 1 all of it
     };
 
     // Keeps the loop when the sample rate is the same: hosts call this at odd moments.
@@ -431,19 +433,20 @@ private:
         if (afterLeft > 0)
             buffer[static_cast<std::size_t> (margin + length + margin - afterLeft--)] = in;
 
+        dubFade += (std::clamp (was.overdubFade, 0.0f, 1.0f) - dubFade) * glide;
         // Overdubs fade in and out over 5 ms.
         dub = std::clamp (dub + (was.record && !resting ? dubStep : -dubStep), 0.0f, 1.0f);
         if (dub > 0.0f)
         {
-            const auto add = in * dub;
+            const auto add = in * dub, keep = 1.0f - dubFade * dub;
             auto& sample = buffer[static_cast<std::size_t> (margin + writeAt)];
-            layer (sample, add);
-            notePeak (writeAt, std::abs (sample), false);
+            layer (sample, keep, add);
+            notePeak (writeAt, std::abs (sample), keep < 0.9999f && writeAt % peakSamples == 0);   // a fade lowers the peaks
             // The margins are the loop going on past its ends.
             if (writeAt < margin)
-                layer (buffer[static_cast<std::size_t> (margin + length + writeAt)], add);
+                layer (buffer[static_cast<std::size_t> (margin + length + writeAt)], keep, add);
             if (writeAt >= length - margin)
-                layer (buffer[static_cast<std::size_t> (margin + writeAt - length)], add);
+                layer (buffer[static_cast<std::size_t> (margin + writeAt - length)], keep, add);
         }
         if (++writeAt == length)
             writeAt = 0;
@@ -451,9 +454,9 @@ private:
 
     // Adds to the loop. Untouched up to 0 dB, then bent so it never passes +6 dB: an overdub can
     // include the loop's own echoes, which would otherwise grow on every pass.
-    static void layer (float& sample, float add) noexcept
+    static void layer (float& sample, float keep, float add) noexcept
     {
-        sample += add;
+        sample = keep * sample + add;
         if (const auto size = std::abs (sample); size > 1.0f)
             sample = std::copysign (1.0f + std::tanh (size - 1.0f), sample);
     }
@@ -470,7 +473,7 @@ private:
     // Audio thread.
     double rate = 0.0;
     int margin = 0, lead = 0, maxLength = 0, fadeSamples = 1, startFade = 1;
-    float dubStep = 1.0f, glide = 1.0f, dub = 0.0f;
+    float dubStep = 1.0f, glide = 1.0f, dub = 0.0f, dubFade = 0.0f;
     std::vector<float> buffer;   // margin, loop, margin
     std::vector<float> before;   // the last margin + lead samples of input, round and round
     int beforeIndex = 0;

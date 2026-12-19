@@ -75,6 +75,7 @@
     {"id": "head4_send", "name": "H4 FX Send", "kind": "continuous", "cc": 70},
     {"id": "mark_time", "name": "Mark Length", "kind": "continuous", "cc": 95},
     {"id": "tempo", "name": "Tempo", "kind": "continuous", "cc": null},
+    {"id": "overdub_fade", "name": "Overdub Fade", "kind": "continuous", "cc": 49},
     {"id": "rev_route", "name": "Rev Route", "kind": "choice", "cc": 102, "options": ["Input", "Both", "Loop"], "values": "pedal"},
     {"id": "rev_type", "name": "Rev Type", "kind": "choice", "cc": 106, "options": ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], "values": "pedal"},
     {"id": "dly_sync", "name": "Dly Sync", "kind": "choice", "cc": null, "options": ["Free", "Sync"], "values": "pedal"},

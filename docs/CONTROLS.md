@@ -83,6 +83,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H4 FX Send | `head4_send` | Knob | 0 to 127 | 127 |
 | Mark Length | `mark_time` | Knob | 10 to 5000 ms | 1500 ms |
 | Tempo | `tempo` | Knob | 40 to 240 | 120 |
+| Overdub Fade | `overdub_fade` | Knob | 0 to 100 % | 0 % |
 | Rev Route | `rev_route` | Steps | Input, Both, Loop | Both |
 | Rev Type | `rev_type` | Steps | Pedal, Room, Chamber, Hall, Plate, Spring, Shimmer | Hall |
 | Dly Sync | `dly_sync` | Steps | Free, Sync | Free |
