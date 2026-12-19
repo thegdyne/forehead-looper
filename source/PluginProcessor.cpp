@@ -171,6 +171,8 @@ namespace
 //                                                  parameter ids, and midiSelector (a stepped
 //                                                  parameter) says which of each list a CC moves
 //   void setTempo (beats per minute)               the host's tempo, before each process
+//   void takeMoves (out)                         calls out (parameter, value) after each process, for
+//                                                  controls the capsule moves itself
 //   void live (out)                                calls out (name, span of floats) for its page
 template <typename C>
 concept HasTail = requires { { C::tailSeconds } -> std::convertible_to<double>; };
@@ -180,6 +182,8 @@ template <typename C>
 concept SharesMidi = requires { C::midiShared.begin(); C::midiSelector->id; };
 template <typename C>
 concept TakesTempo = requires (C& c) { c.setTempo (120.0); };
+template <typename C>
+concept MovesControls = requires (C& c) { c.takeMoves ([] (const auto&, float) {}); };
 template <typename C>
 concept ShowsLive = requires (C& c) { c.live ([] (const char*, std::span<const float>) {}); };
 
@@ -232,6 +236,15 @@ void passTempo (C& c, juce::AudioPlayHead* playHead) noexcept
     }
     else
         juce::ignoreUnused (c, playHead);
+}
+
+template <typename C, typename Set>
+void passMoves (C& c, Set&& set) noexcept
+{
+    if constexpr (MovesControls<C>)
+        c.takeMoves (set);
+    else
+        juce::ignoreUnused (c, set);
 }
 
 template <typename C>
@@ -543,6 +556,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     passTempo (dsp, getPlayHead());
     dsp.process (left, right, samples, capsule::Capsule::read (getter()));
+    // `values` is in the host's parameter order.
+    passMoves (dsp, [this] (const auto& entry, float value) {
+        const auto at = std::find_if (values.begin(), values.end(), [&] (const auto& v) { return v.first == &entry; });
+        if (at != values.end())
+            if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (getParameters().getUnchecked (static_cast<int> (at - values.begin()))))
+                setFromAudioThread (*p, p->convertTo0to1 (value));
+    });
 }
 
 void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)

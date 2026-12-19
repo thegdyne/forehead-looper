@@ -59,7 +59,8 @@ SLIP; all three always run. `Looper.h` has the loop (mono, up to 300 s, allocate
 REC, overdub, Clear, Loop, Trig and Auto (recording that starts, and can end, by the input's level) behave. `Lorenz.h` is the four modulation sources, run in audio
 time; `Capsule::modulated` and `modulatedEffects` add them to the heads' controls and to F1 to F6
 every 32 samples. `Capacitors.h` is the four capacitors, which shape each head inside
-`Looper::play`. The Mark buttons are parameters with no DSP behind them yet. The loop's audio is not saved.
+`Looper::play`. Mark 2 to 4 (`Capsule::followMarks`) set their head's Position, Size, Vol and Loop to
+loop the 1.5 seconds before the press, as soon as there is a loop. The loop's audio is not saved.
 
 ## MIDI
 
@@ -71,6 +72,8 @@ audio thread, and `takeLearned` on a 10 ms message-thread timer.
 A capsule whose page shows one control for several parameters lists them in `midiShared`, with the
 stepped parameter that picks between them in `midiSelector`: a CC for any of them then moves the
 one that is picked. A capsule with `setTempo` is given the host's tempo before each `process`.
+One with `takeMoves` is asked after each `process` which parameters it wants set, and the plugin
+sets them as it does for a CC.
 
 ## UI
 

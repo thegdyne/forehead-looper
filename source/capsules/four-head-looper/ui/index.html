@@ -1698,6 +1698,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const hitMeter = Lab.meter(document.getElementById("inputMeter"), 2, document.getElementById("clipLight"));
     const recLabel = document.querySelector('[data-param="rec_toggle"] .pill-btn span:last-child');
     recLabel.parentElement.title = "Record a loop, then set its length; after that, overdub on and off";
+    const marks = [2, 3, 4].map(h => document.querySelector(`[data-param="mark_head_${h}"] .pill-btn`));
+    marks.forEach((m, i) => { m.title = `Press just after something you like: H${i + 2} loops the 1.5 seconds before it, as soon as the loop is set`; });
     plugin.onLive((live, changed) => {
       if (changed.includes("input")) hitMeter(live.input);
       loopState = live.state[0];
@@ -1719,6 +1721,7 @@ document.addEventListener("DOMContentLoaded", () => {
         bpmInput.value = Math.round(bpm * 10) / 10;
         updateModeReadout();
       }
+      marks.forEach((m, i) => m.classList.toggle("active", live.marks[i + 1] > 0.5));
       [recordedSec, sampleRate] = live.length;
       live.heads.forEach((at, h) => { phases[h] = at; headPlaying[h] = live.playing[h] > 0.5; });
       if (changed.includes("wave")) wavePeaks.set(live.wave);

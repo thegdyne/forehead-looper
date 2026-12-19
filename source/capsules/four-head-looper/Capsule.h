@@ -9,12 +9,14 @@
 #include <numbers>
 #include <tuple>
 #include <type_traits>
+#include <utility>
 
 // Four Head Looper. Input level, the loop and its four heads (Looper.h), the effects (Effects.h),
 // the Lorenz modulation of the heads and of F1 to F6 (Lorenz.h), and Monitor Balance. The effects
 // hear the input and the loop, are added on top of it, and are recorded into the loop with
 // the input. Each head has its own send to the effects and a capacitor (Capacitors.h). The page
-// (ui/index.html) is the v25 mock-up with an input meter. Its Mark buttons do nothing yet.
+// (ui/index.html) is the v25 mock-up with an input meter. Mark 2 to 4 set their head to loop what
+// was just heard (followMarks).
 namespace capsule
 {
 using rumination::Capacitors, rumination::Looper, rumination::Lorenz;
@@ -38,6 +40,7 @@ struct Settings
     std::array<HeadModulation, Looper::headCount> modulation {};
     std::array<float, Looper::headCount> sends { 1.0f, 1.0f, 1.0f, 1.0f };   // each head to the effects, 0 to 1
     std::array<bool, Looper::headCount> mutes {};
+    std::array<bool, Looper::headCount> marks {};   // Mark 2 to 4, pressed; head 1 has none
     Effects::Settings effects;
     std::array<float, Effects::faderCount> faderModulation {};   // of the mode that is on
     Capacitors::Settings capacitors;
@@ -122,6 +125,7 @@ public:
               modulation (modHead4Pos, modHead4Size, modHead4Pitch, modHead4Vol, modHead4Pan) },
             { get (head1Send) / 127.0f, get (head2Send) / 127.0f, get (head3Send) / 127.0f, get (head4Send) / 127.0f },
             { isOn (head1Mute), isOn (head2Mute), isOn (head3Mute), isOn (head4Mute) },
+            { false, isOn (markHead2), isOn (markHead3), isOn (markHead4) },
             fx,
             { amount (modF1), amount (modF2), amount (modF3), amount (modF4), amount (modF5), amount (modF6) },
             { { isOn (capTrig1), isOn (capTrig2), isOn (capTrig3), isOn (capTrig4) }, isOn (capReset), get (capMix) / 100.0f }
@@ -203,6 +207,7 @@ public:
             right[i] = dry * (r * hearInput + sent.right * hearLoop) + (loop.right - sent.right) * hearLoop + wet.right;
         }
         looper.publish();
+        followMarks (settings);
         const auto position = lorenz.position();
         for (std::size_t i = 0; i < position.size(); ++i)
             lorenzAt[i].store (position[i], std::memory_order_relaxed);
@@ -218,6 +223,24 @@ public:
         }
         raise (inputL, peakL);
         raise (inputR, peakR);
+    }
+
+    // After process: the controls a mark moves, for the plugin to set.
+    template <typename Out>
+    void takeMoves (Out&& out) noexcept
+    {
+        static constexpr std::array positions { &param::head1Pos, &param::head2Pos, &param::head3Pos, &param::head4Pos };
+        static constexpr std::array sizes { &param::head1Size, &param::head2Size, &param::head3Size, &param::head4Size };
+        static constexpr std::array volumes { &param::head1Vol, &param::head2Vol, &param::head3Vol, &param::head4Vol };
+        static constexpr std::array loops { &param::head1Loop, &param::head2Loop, &param::head3Loop, &param::head4Loop };
+        for (std::size_t h = 0; h < marks.size(); ++h)
+            if (std::exchange (marks[h].moves, false))
+            {
+                out (*positions[h], marks[h].position);
+                out (*sizes[h], marks[h].size);
+                out (*volumes[h], 50.0f);
+                out (*loops[h], 1.0f);
+            }
     }
 
     // For the page (onLive in ui/index.html), from the message thread.
@@ -240,6 +263,10 @@ public:
         }
         out ("heads", at);
         out ("playing", on);
+        std::array<float, Looper::headCount> marked {};
+        for (std::size_t h = 0; h < marked.size(); ++h)
+            marked[h] = shownMark[h].load (std::memory_order_relaxed) ? 1.0f : 0.0f;
+        out ("marks", marked);
         // The capacitors: charge and burst, each 0 to 1, and for each head how far its position,
         // size, pitch and pan are thrown. Then the attractor's rho, and where it is: x, y, z.
         const auto send = [&] (const char* name, const auto& values) {
@@ -265,6 +292,7 @@ public:
 
 private:
     static constexpr int modulationSamples = 32;
+    static constexpr double markSeconds = 1.5;
 
     // F1 to F6 in each mode.
     static constexpr std::array<std::array<const params::FloatParameter*, Effects::faderCount>, Effects::modeCount> faders { {
@@ -336,6 +364,58 @@ private:
         return loop;
     }
 
+    // Mark, once a block. Pressed during the recording, it keeps the place until there is a loop;
+    // pressed while that plays, it takes the place head 1 has got to. Its head then loops what was
+    // heard up to there.
+    void followMarks (const Settings& settings) noexcept
+    {
+        const auto state = looper.state();
+        const auto total = looper.seconds() * rate;
+        const auto nothing = settings.loop.clear || total <= 0.0 || state == Looper::State::empty || state == Looper::State::waiting;
+        for (std::size_t h = 0; h < marks.size(); ++h)
+        {
+            auto& mark = marks[h];
+            const auto pressed = settings.marks[h] && !mark.down;
+            mark.down = settings.marks[h];
+            if (nothing)
+            {
+                mark.at = -1.0;
+                mark.moves = false;
+                shownMark[h].store (false, std::memory_order_relaxed);
+                continue;
+            }
+            if (pressed)
+            {
+                mark.at = state == Looper::State::recording ? total : static_cast<double> (looper.headAt (0)) * total;
+                shownMark[h].store (true, std::memory_order_relaxed);
+            }
+            if (mark.at >= 0.0 && state != Looper::State::recording)
+            {
+                place (mark, total);
+                mark.at = -1.0;
+            }
+        }
+    }
+
+    struct Mark
+    {
+        bool down = false, moves = false;
+        double at = -1.0;                        // samples into the loop, or -1
+        float position = 0.0f, size = 100.0f;    // where the head's controls go
+    };
+
+    // Position and Size, the other way round from the Looper (setWindow), for a window ending at
+    // the mark. Half the loop at most.
+    void place (Mark& mark, double total) const noexcept
+    {
+        const auto window = std::min (markSeconds * rate, 0.5 * total);
+        const auto start = std::clamp (mark.at - window, 0.0, total - window);
+        const auto smallest = std::min (0.5, Looper::minWindow / total), part = window / total;
+        mark.position = static_cast<float> (100.0 * start / (total - window));
+        mark.size = part > smallest ? static_cast<float> (100.0 * std::log (part / smallest) / std::log (1.0 / smallest)) : 0.0f;
+        mark.moves = true;
+    }
+
     // Where each head's send is going. Its pan is the Looper's (setWindow): constant power, with the
     // centre at full level on both sides.
     void aimSends (const Settings& settings, const Looper::Settings& moved) noexcept
@@ -373,6 +453,8 @@ private:
     };
 
     Looper looper;
+    std::array<Mark, Looper::headCount> marks {};
+    std::array<std::atomic<bool>, Looper::headCount> shownMark {};
     Looper::Auto recMode = Looper::Auto::off;
     std::array<Send, Looper::headCount> sends {};
     Lorenz lorenz;

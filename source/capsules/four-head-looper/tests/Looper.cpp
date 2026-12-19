@@ -384,6 +384,43 @@ TEST_CASE ("Looper: Auto waits for the threshold, and keeps the moment before it
     CHECK (rig.live()["state"][0] == 0.0f);
 }
 
+TEST_CASE ("Looper: Mark sets its head to loop the moment before it, once there is a loop", "[capsule][looper]")
+{
+    Rig rig;
+    std::map<std::string, float> moves;
+    const auto take = [&] { rig.capsule.takeMoves ([&] (const auto& p, float value) { moves[p.id] = value; }); };
+    rig.settings.loop.record = true;
+    rig.run (144000, ramp);
+    rig.settings.marks[1] = true;
+    rig.run (100, ramp);
+    rig.settings.marks[1] = false;
+    rig.run (192000 - 144100, ramp);
+    take();
+    CHECK (moves.empty());
+    CHECK (rig.live()["marks"][1] == 1.0f);
+
+    rig.settings.loop.record = false;
+    rig.quiet (100);
+    take();
+    REQUIRE (moves.size() == 4);
+    CHECK (moves["head2_vol"] == 50.0f);
+    CHECK (moves["head2_loop"] == 1.0f);
+
+    // With the controls there, head 2 goes from 72100 to 144100.
+    auto& head = rig.settings.loop.heads[1];
+    head.position = moves["head2_pos"] / 100.0f;
+    head.size = moves["head2_size"] / 100.0f;
+    head.loop = true;
+    rig.quiet (100);
+    CHECK (rig.live()["heads"][1] * 192000.0f == Catch::Approx (72200.0f).margin (100.0));
+    rig.quiet (71000);
+    CHECK (rig.live()["heads"][1] * 192000.0f == Catch::Approx (143200.0f).margin (100.0));
+
+    rig.settings.loop.clear = true;
+    rig.quiet (100);
+    CHECK (rig.live()["marks"][1] == 0.0f);
+}
+
 TEST_CASE ("Looper: Rec Mode can't change during a recording", "[capsule][looper]")
 {
     Rig rig;
