@@ -5,7 +5,7 @@
 #
 # It is apart from build_library.py because that re-renders every picture when its script or
 # theme.json changes. Sizes in nameplate.json are page pixels; one unit here is 100 of them.
-import argparse, json, math, os, sys
+import argparse, json, math, os, random, sys
 import bpy
 import numpy as np
 
@@ -61,6 +61,45 @@ def blurred(values, radius):
     return np.clip(np.fft.irfft2(np.fft.rfft2(values) * soft, s=values.shape), 0, 1)
 
 
+def stray_marks(look, words, name, x, y, width, height):
+    # Where the poker slipped or rested: dabs, short slips and light touches round the name, clear
+    # of the letters and nails. Each name has its own, the same every time; mark_seed changes them.
+    dice = random.Random(f"{words.upper()} {look['mark_seed']}")
+    marks, near = np.zeros_like(name), blurred(name, 0.008)
+    reach_x, reach_y = width / 2 - TEXT_INSET + 0.09, height / 2 - 0.025
+    rows, columns = name.shape
+
+    def clear(px, py):
+        if abs(px) > width / 2 - 0.03 or abs(py) > height / 2 - 0.02:
+            return False
+        if math.hypot(abs(px) - (width / 2 - NAIL_INSET), py) < 0.05:
+            return False
+        column = int((px / (width + 2 * MARGIN) + 0.5) * columns)
+        row = int((py / (height + 2 * MARGIN) + 0.5) * rows)
+        return near[row, column] < 0.04
+
+    made = 0
+    for _ in range(2000):
+        if made >= look["marks"]:
+            break
+        px, py = dice.uniform(-reach_x, reach_x), dice.uniform(-reach_y, reach_y)
+        kind = dice.choices(("dab", "slip", "touch"), (5, 3, 3))[0]
+        size = dice.uniform(0.005, 0.011) if kind == "dab" else dice.uniform(0.0025, 0.0045) if kind == "slip" else dice.uniform(0.006, 0.012)
+        long = dice.uniform(0.03, 0.08) if kind == "slip" else dice.uniform(0.0, 0.008)
+        heat = dice.uniform(0.25, 0.45) if kind == "touch" else dice.uniform(0.8, 1.0)
+        turn = math.radians(dice.uniform(-35, 35))
+        dx, dy = long * math.cos(turn), long * math.sin(turn)
+        if not all(clear(px + dx * k / 4, py + dy * k / 4) for k in range(5)):
+            continue
+        along = np.clip(((x - px) * dx + (y - py) * dy) / max(long * long, 1e-9), 0, 1)
+        away = np.hypot(x - px - along * dx, y - py - along * dy)
+        # A slip thins out and cools as the poker lifts.
+        lift = 1 - 0.7 * along if kind == "slip" else 1.0
+        marks = np.maximum(marks, heat * lift * np.clip((size * lift - away) / 0.003 + 0.5, 0, 1))
+        made += 1
+    return marks
+
+
 def burn_map(scene, look, words, path):
     # Red is where the iron touched, green the scorch round it, blue the plaque's singed edge.
     lib.new_scene(scene, 1.0, fill=False)
@@ -73,13 +112,14 @@ def burn_map(scene, look, words, path):
     name = lib.read_rgba(path)[:, :, 3]
 
     rows, columns = name.shape
-    x = np.abs((np.arange(columns) + 0.5) / columns - 0.5) * full
-    y = np.abs((np.arange(rows) + 0.5) / rows - 0.5) * tall
-    to_edge = np.maximum(np.minimum(width / 2 - x[None, :], height / 2 - y[:, None]), 0)
+    x = (((np.arange(columns) + 0.5) / columns - 0.5) * full)[None, :]
+    y = (((np.arange(rows) + 0.5) / rows - 0.5) * tall)[:, None]
+    to_edge = np.maximum(np.minimum(width / 2 - np.abs(x), height / 2 - np.abs(y)), 0)
+    burnt = np.maximum(name, stray_marks(look, words, name, x, y, width, height))
     pixels = np.ones((rows, columns, 4), dtype=np.float32)
-    pixels[:, :, 0] = blurred(name, 0.0022)
+    pixels[:, :, 0] = blurred(burnt, 0.0022)
     reach = look["scorch_reach"] / 100
-    pixels[:, :, 1] = 1 - np.exp(-2.5 * blurred(name, reach / 3) - 2.2 * blurred(name, reach))
+    pixels[:, :, 1] = 1 - np.exp(-2.5 * blurred(burnt, reach / 3) - 2.2 * blurred(burnt, reach))
     pixels[:, :, 2] = np.exp(-to_edge / reach)
     lib.write_rgba(path, pixels)
     return width, height
@@ -116,8 +156,8 @@ def burnt_wood(look, path, full, tall):
         colour = n.blend(n.span(heat, 0.05, 0.60), colour, toast)
         colour = n.blend(n.span(heat, 0.45, 1.0, 0.0, 0.9), colour, scorch)
     # Lighter where the iron didn't press as hard.
-    pressed = n.span(n.noise(place, 16.0, 3.0), 0.35, 0.55, 0.72, 1.0)
-    colour = n.blend(n.maths("MULTIPLY", burn["Red"], pressed), colour, n.blend(n.span(crust, 0.45, 0.75), char, [c * 2.2 for c in char[:3]] + [1]))
+    pressed = n.span(n.noise(place, 16.0, 3.0), 0.35, 0.55, look["evenness"], 1.0)
+    colour = n.blend(n.maths("MULTIPLY", burn["Red"], pressed), colour, n.blend(n.span(crust, 0.45, 0.75), char, [c * 1.6 for c in char[:3]] + [1]))
 
     sunk = n.maths("MULTIPLY", burn["Red"], n.span(crust, 0.2, 0.8, -1.1, -0.8))
     n.tree.links.new(colour, shader.inputs["Base Color"])
