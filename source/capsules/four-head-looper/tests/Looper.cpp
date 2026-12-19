@@ -173,7 +173,7 @@ TEST_CASE ("Looper: pitch, reverse and size", "[capsule][looper]")
     }
     SECTION ("just off the centre is the centre")
     {
-        head.semitones = 24.0f * (2.0f * 64.0f / 127.0f - 1.0f);   // CC 64
+        head.semitones = 12.0f * (2.0f * 64.0f / 127.0f - 1.0f);   // CC 64, in H1's range
         rig.settings.loop.record = false;
         rig.quiet (10000);
         CHECK (juce::exactlyEqual (rig.out[9000], ramp (9000)));
