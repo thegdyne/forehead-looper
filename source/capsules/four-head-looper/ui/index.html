@@ -437,7 +437,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Per-Head Volume
     { id: "head1_vol", name: "H1 Vol", slot: "sv1", type: "float", min: 0.0, max: 1.0, def: 1.0, unit: "%", kind: "continuous", cc: 30 },
     { id: "head2_vol", name: "H2 Vol", slot: "sv2", type: "float", min: 0.0, max: 1.0, def: 1.0, unit: "%", kind: "continuous", cc: 31 },
-    { id: "head3_vol", name: "H3 Vol", slot: "sv3", type: "float", min: 0.0, max: 1.0, def: 1.0, unit: "%", kind: "continuous", cc: 32 },
+    { id: "head3_vol", name: "H3 Vol", slot: "sv3", type: "float", min: 0.0, max: 1.0, def: 1.0, unit: "%", kind: "continuous", cc: 35 },
     { id: "head4_vol", name: "H4 Vol", slot: "sv4", type: "float", min: 0.0, max: 1.0, def: 1.0, unit: "%", kind: "continuous", cc: 34 },
 
     // Loop dots P1-P4
@@ -458,8 +458,8 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "mark_head_4", name: "MARK 4", slot: "bt4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 117 },
     { id: "trig_head_1", name: "TRIG 1", slot: "bb1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 118 },
     { id: "trig_head_2", name: "TRIG 2", slot: "bb2", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 119 },
-    { id: "trig_head_3", name: "TRIG 3", slot: "bb3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 120 },
-    { id: "trig_head_4", name: "TRIG 4", slot: "bb4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 121 },
+    { id: "trig_head_3", name: "TRIG 3", slot: "bb3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 76 },
+    { id: "trig_head_4", name: "TRIG 4", slot: "bb4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 104 },
 
     // Pre-Looper mode switch
     { id: "pre_mode", name: "Mode", slot: "mode", type: "stepped", labels: ["REV", "DLY", "SLIP"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: 66 },
@@ -481,27 +481,27 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "mix", name: "Monitor Balance", slot: "f9", type: "float", min: 0.0, max: 1.0, def: 0.5, unit: "%", kind: "continuous", cc: 107 },
 
     // Input level (shown in the plugin) and Clear: no CC until one is learned
-    { id: "input_level", name: "Input", slot: "in", type: "float", min: -24, max: 24, def: 0, unit: "dB", kind: "continuous", cc: null },
-    { id: "rec_threshold", name: "Rec Threshold", slot: "thr", type: "float", min: -60, max: 0, def: -36, unit: "dB", kind: "continuous", cc: null },
-    { id: "head1_send", name: "H1 FX Send", slot: "fx1", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
-    { id: "head2_send", name: "H2 FX Send", slot: "fx2", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
-    { id: "head3_send", name: "H3 FX Send", slot: "fx3", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
-    { id: "head4_send", name: "H4 FX Send", slot: "fx4", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: null },
-    { id: "mark_time", name: "Mark Length", slot: "mt", type: "float", min: 0, max: 1, def: 0.54645, unit: "", kind: "continuous", cc: null },   // a position: see showMarkTime
+    { id: "input_level", name: "Input", slot: "in", type: "float", min: -24, max: 24, def: 0, unit: "dB", kind: "continuous", cc: 37 },
+    { id: "rec_threshold", name: "Rec Threshold", slot: "thr", type: "float", min: -60, max: 0, def: -36, unit: "dB", kind: "continuous", cc: 39 },
+    { id: "head1_send", name: "H1 FX Send", slot: "fx1", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 67 },
+    { id: "head2_send", name: "H2 FX Send", slot: "fx2", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 68 },
+    { id: "head3_send", name: "H3 FX Send", slot: "fx3", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 69 },
+    { id: "head4_send", name: "H4 FX Send", slot: "fx4", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 70 },
+    { id: "mark_time", name: "Mark Length", slot: "mt", type: "float", min: 0, max: 1, def: 0.54645, unit: "", kind: "continuous", cc: 95 },   // a position: see showMarkTime
     { id: "tempo", name: "Tempo", slot: "bpm", type: "float", min: 40, max: 240, def: 120, unit: "", kind: "continuous", cc: null },   // used when the host has none
-    { id: "head1_mute", name: "H1 Mute", slot: "mu1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
-    { id: "head2_mute", name: "H2 Mute", slot: "mu2", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
-    { id: "head3_mute", name: "H3 Mute", slot: "mu3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
-    { id: "head4_mute", name: "H4 Mute", slot: "mu4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: null },
-    { id: "rec_auto", name: "Rec Mode", slot: "auto", type: "stepped", labels: ["Manual", "Auto Start", "Auto Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: null },
-    { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
+    { id: "head1_mute", name: "H1 Mute", slot: "mu1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 60 },
+    { id: "head2_mute", name: "H2 Mute", slot: "mu2", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 61 },
+    { id: "head3_mute", name: "H3 Mute", slot: "mu3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 62 },
+    { id: "head4_mute", name: "H4 Mute", slot: "mu4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 63 },
+    { id: "rec_auto", name: "Rec Mode", slot: "auto", type: "stepped", labels: ["Manual", "Auto Start", "Auto Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: 4 },
+    { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 5 },
 
     // Capacitors: fire one, or empty them all
-    { id: "cap_trig_1", name: "C1 Trig", slot: "ct1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
-    { id: "cap_trig_2", name: "C2 Trig", slot: "ct2", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
-    { id: "cap_trig_3", name: "C3 Trig", slot: "ct3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
-    { id: "cap_trig_4", name: "C4 Trig", slot: "ct4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null },
-    { id: "cap_reset", name: "Cap Reset", slot: "cr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: null }
+    { id: "cap_trig_1", name: "C1 Trig", slot: "ct1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 8 },
+    { id: "cap_trig_2", name: "C2 Trig", slot: "ct2", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 9 },
+    { id: "cap_trig_3", name: "C3 Trig", slot: "ct3", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 12 },
+    { id: "cap_trig_4", name: "C4 Trig", slot: "ct4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 13 },
+    { id: "cap_reset", name: "Cap Reset", slot: "cr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 20 }
   ];
 
   const paramMap = new Map();
