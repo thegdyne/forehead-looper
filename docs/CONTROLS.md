@@ -84,6 +84,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Mark Length | `mark_time` | Knob | 10 to 5000 ms | 1500 ms |
 | Tempo | `tempo` | Knob | 40 to 240 | 120 |
 | Overdub Fade | `overdub_fade` | Knob | 0 to 100 % | 0 % |
+| In FX Send | `input_send` | Knob | 0 to 127 | 127 |
 | Rev Route | `rev_route` | Steps | Input, Both, Loop | Both |
 | Rev Type | `rev_type` | Steps | Pedal, Room, Chamber, Hall, Plate, Spring, Shimmer, Space | Hall |
 | Dly Sync | `dly_sync` | Steps | Free, Sync | Free |
@@ -130,3 +131,6 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H4 Mute | `head4_mute` | Switch | Off, On | Off |
 | Fine | `fine` | Switch | Off, On | Off |
 | Input Mute | `input_mute` | Switch | Off, On | Off |
+| Auto | `rec_auto_on` | Switch | Off, On | Off |
+| FX Reset Knobs | `fx_reset` | Switch | Off, On | Off |
+| FX Reset Mods | `fx_mod_reset` | Switch | Off, On | Off |
