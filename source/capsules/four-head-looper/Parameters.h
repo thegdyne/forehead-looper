@@ -10,7 +10,7 @@ namespace capsule::param
 inline constexpr params::FloatParameter revSize { "rev_size", "Rev Size", 0.5f, 2.0f, 1.25f, 1.0f, "x", 1 };
 inline constexpr params::FloatParameter revDecay { "rev_decay", "Rev Decay", 0.5f, 2.0f, 1.0f, 1.0f, "x", 1 };
 inline constexpr params::FloatParameter revPredelay { "rev_predelay", "Rev Pre-Delay", 0.0f, 100.0f, 0.0f, 1.0f, "ms", 1 };
-inline constexpr params::FloatParameter revTone { "rev_tone", "Rev Hi Cut", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter revTone { "rev_tone", "Rev Hi Cut", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter revShim { "rev_shim", "Rev Shimmer", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter revAmt { "rev_amt", "Rev Wet Mix", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyTime { "dly_time", "Dly Time", 20.0f, 1500.0f, 340.0f, 1.0f, "ms", 1 };
@@ -81,7 +81,7 @@ inline constexpr params::FloatParameter tempo { "tempo", "Tempo", 40.0f, 240.0f,
 inline constexpr params::FloatParameter overdubFade { "overdub_fade", "Overdub Fade", 0.0f, 100.0f, 0.0f, 1.0f, "%", 2 };   // added in 1.1: see fine
 
 inline constexpr params::SteppedParameter revRoute { "rev_route", "Rev Route", { "Input", "Both", "Loop" }, 3, 1, 1 };
-inline constexpr params::SteppedParameter revType { "rev_type", "Rev Type", { "Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer" }, 7, 3, 1 };
+inline constexpr params::SteppedParameter revType { "rev_type", "Rev Type", { "Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer", "Space" }, 8, 3, 1 };
 inline constexpr params::SteppedParameter dlySync { "dly_sync", "Dly Sync", { "Free", "Sync" }, 2, 0, 1 };
 inline constexpr params::SteppedParameter dlyDiv { "dly_div", "Dly Division", { "1/16", "1/8", "1/8D", "1/4", "1/2" }, 5, 1, 1 };
 inline constexpr params::SteppedParameter slipDirection { "slip_direction", "Slip Direction", { "Forward", "Both", "Reverse" }, 3, 0, 1 };

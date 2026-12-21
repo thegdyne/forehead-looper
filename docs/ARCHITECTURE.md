@@ -52,9 +52,12 @@ effects, which hear the input and the loop, then Monitor Balance between the inp
 (both at full level in the middle, each side turning only the other down) with the
 effects added on top. What is recorded is the input plus REV or
 SLIP; DLY is left out, because it hears the loop again as it plays. The sound blocks are
-in `source/library/rumination-lab/sound/`; `Effects.h` joins REV (Time
+in `source/library/rumination-lab/sound/`; `Effects.h` joins REV (`Reverb.h`: Room, Chamber,
+Hall, Plate, Spring, Shimmer and Space are the Dattorro-based spaces in `Spaces.h`; Pedal is Time
 Looper's Dattorro, `source/library/timelooper/`, run at its own 62,500 ticks a second), DLY and
-SLIP; all three always run. `Looper.h` has the loop (mono, up to 300 s, allocated in
+SLIP; all three always run. Rev Pre-Delay at 0 and Rev Hi Cut at 50 % give each type its own gap
+and brightness. The library is copied from open-starter's `source/library`; refresh it from there
+rather than editing it here. `Looper.h` has the loop (mono, up to 300 s, allocated in
 `prepare`, kept when the rate doesn't change) and its four heads; its opening comment says how
 REC, overdub, Clear, Loop, Trig and Auto (recording that starts, and can end, by the input's level) behave. `Lorenz.h` is the four modulation sources, run in audio
 time; `Capsule::modulated` and `modulatedEffects` add them to the heads' controls and to F1 to F6

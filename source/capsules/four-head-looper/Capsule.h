@@ -107,6 +107,8 @@ public:
         fx.hold = { isOn (param::revFreeze), isOn (param::dlyHold), isOn (param::slipHold) };
         fx.revRoute = index (param::revRoute);
         fx.revType = index (param::revType);
+        // The knob, not where the modulation takes it: at 0 the type keeps its own gap.
+        fx.revOwnPreDelay = get (param::revPredelay) < 0.5f;
         fx.dlySync = index (param::dlySync) > 0;
         fx.dlyDivision = index (param::dlyDiv);
         fx.slipDirection = index (param::slipDirection);

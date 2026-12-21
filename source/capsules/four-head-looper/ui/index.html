@@ -342,7 +342,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const plugin = window.plugin;   // undefined in a browser
   document.body.classList.toggle("in-plugin", !!plugin);
   const HEAD_COLORS = ["#ffb53a", "#8fdc5a", "#ff5a3c", "#f2e8cc"];   // none is the cyan that means modulation
-  const REV_TYPES = ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"];
+  const REV_TYPES = ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer", "Space"];
   const REV_ROUTES = ["Input", "Both", "Loop"];
   const DLY_DIVS = ["1/16", "1/8", "1/8D", "1/4", "1/2"];
   const DLY_DIV_MULT = [0.25, 0.5, 0.75, 1.0, 2.0];
@@ -374,13 +374,13 @@ document.addEventListener("DOMContentLoaded", () => {
     rev_size:     { name: "Size",    type: "float",   min: 0.5, max: 2.0, def: 1.25,  unit: "x" },
     rev_decay:    { name: "Decay",   type: "float",   min: 0.5, max: 2.0, def: 1.0,  unit: "x" },
     rev_predelay: { name: "Pre-Dly", type: "float",   min: 0.0, max: 100, def: 0.0, unit: "ms" },
-    rev_tone:     { name: "Hi Cut",  type: "float",   min: 0.0, max: 1.0, def: 1.0,  unit: "%" },
+    rev_tone:     { name: "Hi Cut",  type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%" },
     rev_shim:     { name: "Shimmer", type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%" },
     rev_amt:      { name: "Wet Mix", type: "float",   min: 0.0, max: 1.0, def: 0.5, unit: "%" },
     rev_wet_on:   { name: "WET ON",  type: "bool",    min: 0,   max: 1,   def: 1,    unit: "" },
     rev_freeze:   { name: "FREEZE",  type: "bool",    min: 0,   max: 1,   def: 0,    unit: "" },
     rev_route:    { name: "ROUTE",   type: "stepped", labels: REV_ROUTES, min: 0, max: 2, def: 1, unit: "" },
-    rev_type:     { name: "Type",    type: "stepped", labels: REV_TYPES,  min: 0, max: 6, def: 3, unit: "" }
+    rev_type:     { name: "Type",    type: "stepped", labels: REV_TYPES,  min: 0, max: 7, def: 3, unit: "" }
   };
 
   const DLY_SPECS = {
@@ -428,7 +428,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "rev_size",     name: "Size",    slot: "f1", type: "float",   min: 0.5, max: 2.0, def: 1.25,  unit: "x",  kind: "continuous", cc: 112 },
     { id: "rev_decay",    name: "Decay",   slot: "f2", type: "float",   min: 0.5, max: 2.0, def: 1.0,  unit: "x",  kind: "continuous", cc: 113 },
     { id: "rev_predelay", name: "Pre-Dly", slot: "f3", type: "float",   min: 0.0, max: 100, def: 0.0, unit: "ms", kind: "continuous", cc: 114 },
-    { id: "rev_tone",     name: "Hi Cut",  slot: "f4", type: "float",   min: 0.0, max: 1.0, def: 1.0,  unit: "%",  kind: "continuous", cc: 115 },
+    { id: "rev_tone",     name: "Hi Cut",  slot: "f4", type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%",  kind: "continuous", cc: 115 },
     { id: "rev_shim",     name: "Shimmer", slot: "f5", type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%",  kind: "continuous", cc: 116 },
     { id: "rev_amt",      name: "Wet Mix", slot: "f6", type: "float",   min: 0.0, max: 1.0, def: 0.5, unit: "%",  kind: "continuous", cc: 90 },
 
@@ -489,7 +489,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "reset_mods_4", name: "H4 Mods", slot: "rm4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 111 },
 
     // Detented Algorithm / Division Type Selector
-    { id: "rev_type", name: "Type", slot: "det", type: "stepped", labels: REV_TYPES, min: 0, max: 6, def: 3, unit: "", kind: "choice", cc: 106 },
+    { id: "rev_type", name: "Type", slot: "det", type: "stepped", labels: REV_TYPES, min: 0, max: 7, def: 3, unit: "", kind: "choice", cc: 106 },
 
     // Monitor Balance F9: the live input against the loop
     { id: "mix", name: "Monitor Balance", slot: "f9", type: "float", min: 0.0, max: 1.0, def: 0.5, unit: "%", kind: "continuous", cc: 107 },
@@ -565,6 +565,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (p.type === "stepped") return p.labels[Math.round(v)] || String(v);
     if (p.unit === "x") return v.toFixed(2) + "x";
     if (p.unit === "dB") return (v >= 0 ? "+" : "") + v.toFixed(1) + "dB";
+    if (p.unit === "ms" && p.id === "rev_predelay" && v < 0.5) return "Type";   // the type's own pre-delay
     if (p.unit === "ms") return v.toFixed(v >= 100 ? 0 : 1) + "ms";
     const digits = Lab.fine() ? 1 : 0;
     if (p.unit === "%") return (v * 100).toFixed(digits) + "%";
@@ -929,7 +930,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const revWetOn = (!isRev ? bankNorms.rev.rev_wet_on : paramMap.get("rev_wet_on").getNormalisedValue()) > 0.5;
       const revFreeze = (!isRev ? bankNorms.rev.rev_freeze : paramMap.get("rev_freeze").getNormalisedValue()) > 0.5;
       const revRoute = !isRev ? Math.round(bankNorms.rev.rev_route * 2) : paramMap.get("rev_route").getScaledValue();
-      const revType = !isRev ? Math.round(bankNorms.rev.rev_type * 6) : paramMap.get("rev_type").getScaledValue();
+      const revType = !isRev ? Math.round(bankNorms.rev.rev_type * 7) : paramMap.get("rev_type").getScaledValue();
 
       // Snapshot DLY parameters from active mode or isolated DLY bank
       const dlyTimeMs = getDelayTimeMs();

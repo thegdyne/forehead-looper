@@ -77,7 +77,7 @@
     {"id": "tempo", "name": "Tempo", "kind": "continuous", "cc": null},
     {"id": "overdub_fade", "name": "Overdub Fade", "kind": "continuous", "cc": 49},
     {"id": "rev_route", "name": "Rev Route", "kind": "choice", "cc": 102, "options": ["Input", "Both", "Loop"], "values": "pedal"},
-    {"id": "rev_type", "name": "Rev Type", "kind": "choice", "cc": 106, "options": ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"], "values": "pedal"},
+    {"id": "rev_type", "name": "Rev Type", "kind": "choice", "cc": 106, "options": ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer", "Space"], "values": "pedal"},
     {"id": "dly_sync", "name": "Dly Sync", "kind": "choice", "cc": null, "options": ["Free", "Sync"], "values": "pedal"},
     {"id": "dly_div", "name": "Dly Division", "kind": "choice", "cc": null, "options": ["1/16", "1/8", "1/8D", "1/4", "1/2"], "values": "pedal"},
     {"id": "slip_direction", "name": "Slip Direction", "kind": "choice", "cc": null, "options": ["Forward", "Both", "Reverse"], "values": "pedal"},

@@ -25,12 +25,13 @@ public:
         std::size_t mode = rev;
         // F1 to F6 for each mode, in their parameters' units. F6 is the amount.
         std::array<std::array<float, faderCount>, modeCount> faders { {
-            { 1.0f, 1.0f, 25.6f, 70.0f, 40.0f, 0.0f },
+            { 1.0f, 1.0f, 0.0f, 50.0f, 40.0f, 0.0f },
             { 340.0f, 52.0f, 55.0f, 82.0f, 18.0f, 0.0f },
             { 80.0f, 30.0f, 0.0f, 82.0f, 60.0f, 0.0f },
         } };
         std::array<bool, modeCount> on {}, hold {};
         int revRoute = 1, revType = 3;             // Input, Both, Loop
+        bool revOwnPreDelay = true;                // Pre-Delay at 0: the type's own
         bool dlySync = false;
         int dlyDivision = 1;
         int slipDirection = 0, slipInterval = 4;
@@ -54,7 +55,7 @@ public:
     {
         mode = s.mode;
         const auto& r = s.faders[rev];
-        reverb.set ({ r[0], r[1], r[2], r[3] / 100.0f, r[4] / 100.0f, s.revType, s.hold[rev] });
+        reverb.set ({ r[0], r[1], s.revOwnPreDelay ? -1.0f : r[2], r[3] / 100.0f, r[4] / 100.0f, s.revType, s.hold[rev] });
 
         const auto& d = s.faders[dly];
         static constexpr std::array beats { 0.25, 0.5, 0.75, 1.0, 2.0 };
