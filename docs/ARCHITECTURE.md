@@ -60,7 +60,8 @@ Hall, Plate, Spring, Shimmer and Space are the Dattorro-based spaces in `Spaces.
 Looper's Dattorro, `source/library/timelooper/`, run at its own 62,500 ticks a second), DLY and
 SLIP; all three always run. Rev Pre-Delay at 0 and Rev Hi Cut at 50 % give each type its own gap
 and brightness. The library is copied from open-starter's `source/library`; refresh it from there
-rather than editing it here. `Looper.h` has the loop (mono, up to 300 s, allocated in
+rather than editing it here. One exception for now: `Looper.h`'s window (Position is where it
+starts, Size grows it to the right) is changed here first and is to go into open-starter's library too. `Looper.h` has the loop (mono, up to 300 s, allocated in
 `prepare`, kept when the rate doesn't change) and its four heads; its opening comment says how
 REC, overdub, Clear, Loop, Trig and Auto (recording that starts, and can end, by the input's level) behave; the plugin uses only Auto's start. `Lorenz.h` is the four modulation sources, run in audio
 time; `Capsule::modulated` and `modulatedEffects` add them to the heads' controls and to F1 to F6

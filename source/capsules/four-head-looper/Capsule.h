@@ -437,13 +437,13 @@ private:
     };
 
     // Position and Size, the other way round from the Looper (setWindow), for a window ending at
-    // the mark. Half the loop at most.
+    // the mark: Position is where it starts. Half the loop at most.
     void place (Mark& mark, double total, double seconds) const noexcept
     {
         const auto window = std::min (seconds * rate, 0.5 * total);
         const auto start = std::clamp (mark.at - window, 0.0, total - window);
         const auto smallest = std::min (0.5, Looper::minWindow / total), part = window / total;
-        mark.position = static_cast<float> (100.0 * start / (total - window));
+        mark.position = static_cast<float> (100.0 * start / total);
         mark.size = part > smallest ? static_cast<float> (100.0 * std::log (part / smallest) / std::log (1.0 / smallest)) : 0.0f;
         mark.moves = true;
     }

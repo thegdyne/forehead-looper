@@ -25,11 +25,13 @@
 // REC is then still on but nothing is recorded: Clear waits for the next one, and REC off and on
 // again overdubs.
 //
-// A head plays a window of the loop (Position, Size), forwards or backwards, at its own pitch,
-// round and round (Loop) or once (Trig). Where it goes round, the end is crossfaded with what
-// comes just before the start, so a note on the first beat keeps its attack. For the window that
-// is the whole loop, "just before the start" is the input from just before REC was pressed: the
-// buffer keeps a margin of real audio on both sides of the loop.
+// A head plays a window of the loop, forwards or backwards, at its own pitch. Position is where the
+// window starts, across the loop; Size grows it to the right from there, never past the loop's end
+// (as Rumination Lab's Freeze does). The window plays round and round (Loop) or once (Trig).
+// Where it goes round, the end is crossfaded with what comes just before the start, so a note on
+// the first beat keeps its attack. For the window that is the whole loop, "just before the start"
+// is the input from just before REC was pressed: the buffer keeps a margin of real audio on both
+// sides of the loop.
 namespace rumination
 {
 class Looper
@@ -326,8 +328,9 @@ private:
         const auto smallest = std::min (0.5, minWindow / total);
         const auto amount = std::min (1.0, std::abs (static_cast<double> (s.size)));
         const auto size = amount > 0.9999 ? 1.0 : smallest * std::pow (1.0 / smallest, amount);
-        head.start = std::clamp (static_cast<double> (s.position), 0.0, 1.0) * (1.0 - size) * total;
-        head.end = head.start + size * total;
+        // The start stays where Position puts it; near the end, the window is squeezed.
+        head.start = std::min (std::clamp (static_cast<double> (s.position), 0.0, 1.0) * total, (1.0 - smallest) * total);
+        head.end = std::min (head.start + size * total, total);
         const auto speed = std::pow (2.0, static_cast<double> (s.semitones) / 12.0);
         head.step = s.size < 0.0f ? -speed : speed;
         head.fade = std::clamp (static_cast<int> ((head.end - head.start) / (2.0 * speed)), 1, fadeSamples);

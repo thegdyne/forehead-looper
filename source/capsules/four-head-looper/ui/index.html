@@ -839,20 +839,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const totalSmp = Math.max(1, recordedSec * sampleRate);
     const minLen = Math.min(0.5, 256 / totalSmp);
     const len = minLen * Math.pow(1 / minLen, mag);
-    return { len, rev, mag };
+    return { len, rev, mag, minLen };
+  }
+  // As the plugin's Looper: Position is where the window starts, Size grows it to the right, never
+  // past the loop's end.
+  function windowAt(position, size) {
+    const start = Math.min(Math.max(0, Math.min(1, position)), 1 - size.minLen), end = Math.min(1, start + size.len);
+    return { start, end, len: Math.max(0.000001, end - start) };
   }
   function getSizeInfo(h) { return getSizeInfoFromNorm(getModulatedNorm(`head${h+1}_size`)); }
   function getBaseSizeInfo(h) { return getSizeInfoFromNorm(paramMap.get(`head${h+1}_size`).getNormalisedValue()); }
   function getSizeNorm(h) { return getSizeInfo(h).len; }
   function getHeadWindow(h) {
     const posParam = getModulatedParam(`head${h+1}_pos`);
-    const sizeLen = getSizeNorm(h), start = posParam * (1 - sizeLen);
-    return { start, end: Math.min(1, start + sizeLen), len: Math.max(0.000001, sizeLen) };
+    return windowAt(posParam, getSizeInfo(h));
   }
   function getBaseHeadWindow(h) {
     const posParam = paramMap.get(`head${h+1}_pos`).getScaledValue();
-    const sizeLen = getBaseSizeInfo(h).len, start = posParam * (1 - sizeLen);
-    return { start, end: Math.min(1, start + sizeLen), len: Math.max(0.000001, sizeLen) };
+    return windowAt(posParam, getBaseSizeInfo(h));
   }
   function triggerHead(h) {
     if (recordedSec <= 0) return;

@@ -12,6 +12,9 @@ Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
 - **Auto** (CC 96) in place of Rec Mode: press REC and it records when you play. Press REC again to
   set the loop.
 - **Reset** (CC 100) and **Reset Mods** (CC 101) for the effect on screen.
+- **A head's window opens to the right:** Position is where it starts, and Size grows it from
+  there, as in Sloth No More and Hold Music. Near the loop's end it is squeezed. Before, Size grew
+  it at both ends.
 - **Output meter** beside the input meter.
 - **Fewer switches:** Wet On is gone (Wet Mix at 0 does it, and CC 77 is free), and so is Rev Route
   (In → FX does it). CC 102 is still Sync on DLY and Direction on SLIP, and does nothing on REV.
