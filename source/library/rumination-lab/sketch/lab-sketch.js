@@ -57,7 +57,7 @@ Lab.sketch = (() => {
 
     const lab = {
       show: (name, value) => { shown[name] = value; },
-      reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: 25.6, brightness: 0.7, shimmer: 0.4, type: 3, freeze: false }),
+      reverb: () => new Block("reverb", { size: 1, decay: 1, preDelayMs: -1, brightness: 0.5, shimmer: 0.4, type: 3, freeze: false }),
       echo: () => new Block("echo", { seconds: 0.34, feedback: 0.5, pingPong: 0.5, tone: 0.8, flutter: 0.1, hold: false }),
       slip: () => new Block("slip", { seconds: 0.08, feedback: 0.3, semitones: 0, tone: 0.8, harmony: 0.6, direction: 0, interval: 4, hold: false }),
       lorenz() {
@@ -113,16 +113,79 @@ Lab.sketch = (() => {
             return result;
           }
         };
+      },
+      // Always recording the last `seconds`; frozen, it loops a part of them. moves are modulation, added on.
+      freeze({ seconds = 4, stereo = false } = {}) {
+        const self = wasm.freeze_new(sampleRate, seconds, stereo ? 2 : 1), out = pair();
+        const result = { left: out.left, right: out.right, on: false, position: 0, length: seconds, semitones: 0, begin: 0, size: 1, head: 0, wave: new Float32Array(200) };
+        return {
+          run(input, { on = false, position = 0, length = seconds, semitones = 0 } = {}, { position: movePosition = 0, octaves = 0, semitones: moveSemitones = 0 } = {}) {
+            const v = at(5);
+            [on, position, length, semitones, movePosition, octaves, moveSemitones].forEach((x, i) => { v[i] = number(x); });
+            wasm.freeze_set(self);
+            at(0).set(input.left); at(1).set(input.right);
+            wasm.freeze_run(self, 128);
+            out.left.set(at(2)); out.right.set(at(3));
+            wasm.freeze_read(self);
+            const r = at(5);
+            result.on = r[0] >= 0.5;
+            [result.position, result.length, result.semitones, result.begin, result.size, result.head] = [r[1], r[2], r[3], r[4], r[5], r[6]];
+            result.wave.set(r.subarray(8, 208));
+            return result;
+          }
+        };
+      },
+      // Three slow chaotic double scrolls, each seen from three sides: x, y and z, -1 to 1.
+      sloths(seed = 1) {
+        const self = wasm.sloths_new(seed), out = { x: [0, 0, 0], y: [0, 0, 0], z: [0, 0, 0] };
+        out.run = (speed = 1.5) => {
+          wasm.sloths_run(self, 128, sampleRate, speed);
+          const v = at(5);
+          for (let k = 0; k < 3; k++) [out.x[k], out.y[k], out.z[k]] = [v[k], v[3 + k], v[6 + k]];
+          return out;
+        };
+        out.kick = () => wasm.sloths_kick(self);
+        return out;
+      },
+      breakup: () => new Block("breakup", { ms: 500 }),
+      // The standard modulation: every control with an attenuverter (Lab.withMods), moved by one Lorenz,
+      // each a different phase of it. const m = s.mod.run(c, speed 0.001-4, on); then m.value.time is where
+      // Time has gone, in its own units, for every modulated control. The page shows it by itself.
+      modulation() {
+        const self = wasm.lorenz_new(), list = modded, n = list.length;
+        for (let i = 0; i < 4000; i++) wasm.lorenz_run(self, 128, sampleRate, 4, 28);
+        const travel = (m, v) => { const p = Math.min(1, Math.max(0, (v - m.min) / (m.max - m.min))); return m.skew === 1 ? p : Math.pow(p, m.skew); };
+        const back = (m, t) => m.min + (m.skew === 1 ? t : Math.pow(t, 1 / m.skew)) * (m.max - m.min);
+        const out = { value: {}, q: [0, 0, 0, 0], x: 0, z: 0, moved: new Array(n).fill(0) };
+        out.run = (c, speed = 0.5, on = true) => {
+          wasm.lorenz_run(self, 128, sampleRate, speed, 28);
+          const v = at(5);
+          for (let i = 0; i < 4; i++) out.q[i] = v[i];
+          [out.x, out.z] = [v[4], v[6]];
+          list.forEach((m, k) => {
+            const amount = Math.max(-1, Math.min(1, number(c[m.id + "_mod"])));
+            v[k] = travel(m, number(c[m.id]));
+            v[n + k] = Math.abs(amount) < 0.005 ? 0 : amount;
+          });
+          wasm.modulate(self, n, on ? 1 : 0);
+          list.forEach((m, k) => { out.moved[k] = v[k]; out.value[m.id] = back(m, v[k]); });
+          shown.moved = out.moved.slice();
+          return out;
+        };
+        return out;
       }
     };
 
-    let shown = {};
+    let shown = {}, modded = [];
     const silence = new Float32Array(128);
     registerProcessor("sketch", class extends AudioWorkletProcessor {
-      constructor({ processorOptions: { values, blocks } }) {
+      constructor({ processorOptions: { values, blocks, mods = [] } }) {
         super();
         load(blocks);
         this.c = values;
+        modded = mods;
+        // The standard input stage, when the sketch has Input and Mute: what process() hears.
+        if ("input_level" in values) this.inputStage = new Block("input", { db: 0, muted: false });
         this.output = pair();
         this.sinceShown = 0;
         this.peak = { in: [0, 0], out: [0, 0] };
@@ -136,7 +199,9 @@ Lab.sketch = (() => {
         }
       }
       process([source], [speaker]) {
-        const input = { left: source[0] ?? silence, right: source[1] ?? source[0] ?? silence }, output = this.output;
+        let input = { left: source[0] ?? silence, right: source[1] ?? source[0] ?? silence };
+        const output = this.output;
+        if (this.inputStage) input = this.inputStage.set({ db: number(this.c.input_level), muted: number(this.c.input_mute) >= 0.5 }).run(input);
         output.left.fill(0); output.right.fill(0);
         if (!this.broken) this.attempt(() => process(this.state, this.c, input, output, 128));
         for (const [side, ch] of [["left", 0], ["right", 1]]) {
@@ -258,9 +323,15 @@ Lab.sketch = (() => {
       await context.audioWorklet.addModule("data:text/javascript;charset=utf-8," + encodeURIComponent(code));
       const values = Object.fromEntries(Object.entries(controls).map(([id, c]) => [id, c.getScaledValue()]));
       const blocks = Uint8Array.from(atob(window.RUMINATION_SOUND), ch => ch.charCodeAt(0));
-      node = new AudioWorkletNode(context, "sketch", { outputChannelCount: [2], processorOptions: { values, blocks } });
+      const mods = Object.keys(controls).filter(id => controls[id].mod).map(id => ({ id, ...controls[id].range }));
+      node = new AudioWorkletNode(context, "sketch", { outputChannelCount: [2], processorOptions: { values, blocks, mods } });
       node.onprocessorerror = () => say("error", "The sound code stopped. The browser's console says why.");
-      node.port.onmessage = ({ data }) => { if (data.error) say("error", data.error); else show(data.shown, data.peak); };
+      node.port.onmessage = ({ data }) => {
+        if (data.error) return say("error", data.error);
+        if (data.shown.moved) Lab.showMoved(controls, data.shown.moved);
+        controls.input_level?.showPeak?.(data.peak.in);
+        show(data.shown, data.peak);
+      };
       for (const [id, c] of Object.entries(controls)) c.valueChangedEvent.addListener(() => node.port.postMessage([id, c.getScaledValue()]));
       node.connect(context.destination);
       await context.resume();
