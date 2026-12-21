@@ -6,6 +6,9 @@
 #include "../../library/rumination-lab/sound/Lorenz.h"
 #include "Effects.h"
 #include "Parameters.h"
+#include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <numbers>
 #include <tuple>
 #include <type_traits>
@@ -52,6 +55,16 @@ struct Settings
 class Capsule
 {
 public:
+    // Each copy of the plugin starts the Lorenz at its own place on the attractor, so two copies
+    // don't move together (Sloth No More's freshSeed).
+    Capsule() : Capsule (freshSeed()) {}
+    explicit Capsule (std::uint32_t seed)
+    {
+        // Up to about 40 s of the attractor's own time, in small steps: it stays on the attractor.
+        for (auto step = seed % 4000u; step > 0; --step)
+            lorenz.advance (0.01, 1.0);
+    }
+
     // The loop plays on with nothing coming in. An hour, not infinity: release builds use fast maths,
     // where infinity isn't safe to give the VST3 wrapper.
     static constexpr double tailSeconds = 3600.0;
@@ -470,6 +483,14 @@ private:
                 send.rightTarget = std::sin (angle) * std::numbers::sqrt2_v<float>;
             }
         }
+    }
+
+    static std::uint32_t freshSeed() noexcept
+    {
+        static std::atomic<std::uint32_t> copies { 0 };
+        const auto now = static_cast<std::uint64_t> (std::chrono::steady_clock::now().time_since_epoch().count());
+        const auto mixed = (now + 0x9e3779b97f4a7c15u * (copies.fetch_add (1) + 1u)) * 0xbf58476d1ce4e5b9u;
+        return static_cast<std::uint32_t> (mixed >> 32);
     }
 
     // The bursts stir the attractor up.

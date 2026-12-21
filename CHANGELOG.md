@@ -25,6 +25,8 @@ Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
 - **Safer:** a broken value coming in (as some audio drivers send) is treated as silence, so it can
   never get into the loop; the output is bent gently above 0.9 so four heads and the effects can't
   go past 0 dB; and the tail is an hour, not infinite, which some VST3 hosts mishandled.
+- **Each copy has its own Lorenz:** two ForeHeads in a project start at different places on the
+  attractor, so their modulation doesn't move together.
 - **Output meter** beside the input meter.
 - **Fewer switches:** Wet On is gone (Wet Mix at 0 does it, and CC 77 is free), and so is Rev Route
   (In → FX does it). CC 102 is still Sync on DLY and Direction on SLIP, and does nothing on REV.
