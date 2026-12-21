@@ -48,13 +48,13 @@ optional `notSaved` list (a record button, triggers) are neither saved nor loade
 ## ForeHead Looper
 
 `Capsule::process`: Input (-24 to +24 dB), then the input meter's peaks, then the loop, which
-records only the input, then the effects, which come after the loop: they hear the input (Input
-Send) and each head (its FX Send), all three alike, and nothing from them is recorded. Then Monitor
-Balance between the input and the loop (both at full level in the middle, each side turning only
-the other down) with the effects added on top, then the output meter's peaks. DLY and SLIP turn
-down only what they hear as their Wet Mix comes up. Rev Route, each mode's Wet On and Rec Mode are
-kept as parameters so older projects load, but the sound doesn't use them: Input Send, Wet Mix
-and Auto (`rec_auto_on`, `Looper::Auto::start`) replace them. The sound blocks are
+records only the input, then the effects, a bus after the loop: they hear the input (Input Send)
+and each head (its FX Send, after the head's Volume, Pan and Mute), all three alike, and nothing
+from them is recorded. Then Monitor Balance between the input and the loop (both at full level in
+the middle, each side turning only the other down) with the effects' Return added on top, then the
+ceiling and the output meter's peaks. No effect turns the dry sound down. Rev Route, each mode's
+Wet On and Rec Mode are kept as parameters so older projects load, but the sound doesn't use them:
+Input Send, Return and Auto (`rec_auto_on`, `Looper::Auto::start`) replace them. The sound blocks are
 in `source/library/rumination-lab/sound/`; `Effects.h` joins REV (`Reverb.h`: Room, Chamber,
 Hall, Plate, Spring, Shimmer and Space are the Dattorro-based spaces in `Spaces.h`; Pedal is Time
 Looper's Dattorro, `source/library/timelooper/`, run at its own 62,500 ticks a second), DLY and

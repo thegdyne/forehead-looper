@@ -59,11 +59,13 @@ From the [latest release](https://github.com/thegdyne/forehead-looper/releases/l
 - **Overdub fade:** while you overdub, how much of the loop each pass takes away. Off, layers add up.
 - **Input mute,** beside the input level: the loop plays on.
 - **FINE:** while it is held, the knobs on your MIDI controller move 12 times less.
-- **FX**, beside each head's Pan: how much of that head goes to the effects. **In → FX**, above the
-  effects, is how much of the input goes to them.
+- **The effects are a bus.** **FX**, beside each head's Pan, is how much of that head goes to them,
+  after its Volume, Pan and Mute. **In → FX**, above the effects, is how much of the input goes to
+  them. **Return** (F6) is how loud they come back. They start at Return 100 % with every send at
+  halfway: set the sends to taste.
 - **Reset** and **Reset Mods**, above the effects: the effect on screen's F1 to F6 and type, or
   their modulation, back to where they start.
-- **Freeze** (REV) and **Hold** (DLY, SLIP) keep what the effect has and take nothing new in. Wet Mix
+- **Freeze** (REV) and **Hold** (DLY, SLIP) keep what the effect has and take nothing new in. Return
   at 0 turns the effect off.
 - **Monitor Balance:** what you hear, from your live playing to the loop. In the middle both are at
   full level. If the plugin is on a send, set it to LOOP ONLY, or you will hear your live sound

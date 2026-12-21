@@ -397,7 +397,7 @@ document.addEventListener("DOMContentLoaded", () => {
     rev_predelay: { name: "Pre-Dly", type: "float",   min: 0.0, max: 100, def: 0.0, unit: "ms" },
     rev_tone:     { name: "Hi Cut",  type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%" },
     rev_shim:     { name: "Shimmer", type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%" },
-    rev_amt:      { name: "Wet Mix", type: "float",   min: 0.0, max: 1.0, def: 0.5, unit: "%" },
+    rev_amt:      { name: "Return",  type: "float",   min: 0.0, max: 1.0, def: 1.0, unit: "%" },
     rev_wet_on:   { name: "WET ON",  type: "bool",    min: 0,   max: 1,   def: 1,    unit: "" },
     rev_freeze:   { name: "FREEZE",  type: "bool",    min: 0,   max: 1,   def: 0,    unit: "" },
     rev_route:    { name: "—",       type: "stepped", labels: ["—", "—", "—"], min: 0, max: 2, def: 1, unit: "" },
@@ -410,7 +410,7 @@ document.addEventListener("DOMContentLoaded", () => {
     rev_predelay: { name: "Ping-Png", type: "float",   min: 0.0, max: 1.0,  def: 0.55, unit: "%" },
     rev_tone:     { name: "Damping",  type: "float",   min: 0.0, max: 1.0,  def: 0.82, unit: "%" },
     rev_shim:     { name: "Flutter",  type: "float",   min: 0.0, max: 1.0,  def: 0.18, unit: "%" },
-    rev_amt:      { name: "Wet Mix",  type: "float",   min: 0.0, max: 1.0,  def: 0.35, unit: "%" },
+    rev_amt:      { name: "Return",   type: "float",   min: 0.0, max: 1.0,  def: 1.0,  unit: "%" },
     rev_wet_on:   { name: "WET ON",   type: "bool",    min: 0,   max: 1,    def: 1,    unit: "" },
     rev_freeze:   { name: "HOLD",     type: "bool",    min: 0,   max: 1,    def: 0,    unit: "" },
     rev_route:    { name: "SYNC",     type: "stepped", labels: DLY_SYNC_LABELS, min: 0, max: 1, def: 0, unit: "" },
@@ -426,7 +426,7 @@ document.addEventListener("DOMContentLoaded", () => {
     rev_predelay: { name: "Pitch",    type: "float",   min: -12, max: 12,  def: 0,    unit: "st" },
     rev_tone:     { name: "Tone",     type: "float",   min: 0.0, max: 1.0, def: 0.82, unit: "%" },
     rev_shim:     { name: "Harmony",  type: "float",   min: 0.0, max: 1.0, def: 0.7,  unit: "%" },
-    rev_amt:      { name: "Wet Mix",  type: "float",   min: 0.0, max: 1.0, def: 0.4, unit: "%" },
+    rev_amt:      { name: "Return",   type: "float",   min: 0.0, max: 1.0, def: 1.0, unit: "%" },
     rev_wet_on:   { name: "WET ON",   type: "bool",    min: 0,   max: 1,   def: 1,    unit: "" },
     rev_freeze:   { name: "HOLD",     type: "bool",    min: 0,   max: 1,   def: 0,    unit: "" },
     rev_route:    { name: "DIRECTION", type: "stepped", labels: SLIP_DIRS, min: 0, max: 2, def: 0, unit: "" },
@@ -451,7 +451,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "rev_predelay", name: "Pre-Dly", slot: "f3", type: "float",   min: 0.0, max: 100, def: 0.0, unit: "ms", kind: "continuous", cc: 114 },
     { id: "rev_tone",     name: "Hi Cut",  slot: "f4", type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%",  kind: "continuous", cc: 115 },
     { id: "rev_shim",     name: "Shimmer", slot: "f5", type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%",  kind: "continuous", cc: 116 },
-    { id: "rev_amt",      name: "Wet Mix", slot: "f6", type: "float",   min: 0.0, max: 1.0, def: 0.5, unit: "%",  kind: "continuous", cc: 90 },
+    { id: "rev_amt",      name: "Return",  slot: "f6", type: "float",   min: 0.0, max: 1.0, def: 1.0, unit: "%",  kind: "continuous", cc: 90 },
 
     // Encoders E1-E4 Head Position: fully left is the loop's start, fully right its end
     { id: "head1_pos",  name: "H1 Pos",  slot: "e1", type: "float", min: 0.0,  max: 1.0,  def: 0.0, unit: "%",   kind: "continuous", cc: 14 },
@@ -482,7 +482,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "head4_loop", name: "H4 Loop", slot: "p5", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 23 },
 
     // Pre-Looper Buttons B1-B3 (REV defaults: B1 WET ON = 1, B3 ROUTE = BOTH = 1)
-    { id: "rev_wet_on", name: "WET ON", slot: "b1", type: "bool",    min: 0, max: 1, def: 1, unit: "", kind: "toggle", cc: null },   // not on the panel: Wet Mix does it
+    { id: "rev_wet_on", name: "WET ON", slot: "b1", type: "bool",    min: 0, max: 1, def: 1, unit: "", kind: "toggle", cc: null },   // not on the panel: Return does it
     { id: "rev_freeze", name: "FREEZE", slot: "b2", type: "bool",    min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 105 },
     { id: "rev_route",  name: "—",      slot: "b3", type: "stepped", labels: ["—", "—", "—"], min: 0, max: 2, def: 1, unit: "", kind: "choice", cc: 102 },   // DLY's Sync, SLIP's Direction
 
@@ -518,10 +518,10 @@ document.addEventListener("DOMContentLoaded", () => {
     // Input level (shown in the plugin) and Clear: no CC until one is learned
     { id: "input_level", name: "Input", slot: "in", type: "float", min: -24, max: 24, def: 0, unit: "dB", kind: "continuous", cc: 37 },
     { id: "rec_threshold", name: "Rec Threshold", slot: "thr", type: "float", min: -60, max: 0, def: -36, unit: "dB", kind: "continuous", cc: 39 },
-    { id: "head1_send", name: "H1 FX Send", slot: "fx1", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 67 },
-    { id: "head2_send", name: "H2 FX Send", slot: "fx2", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 68 },
-    { id: "head3_send", name: "H3 FX Send", slot: "fx3", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 69 },
-    { id: "head4_send", name: "H4 FX Send", slot: "fx4", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 70 },
+    { id: "head1_send", name: "H1 FX Send", slot: "fx1", type: "float", min: 0, max: 127, def: 64, unit: "", kind: "continuous", cc: 67 },
+    { id: "head2_send", name: "H2 FX Send", slot: "fx2", type: "float", min: 0, max: 127, def: 64, unit: "", kind: "continuous", cc: 68 },
+    { id: "head3_send", name: "H3 FX Send", slot: "fx3", type: "float", min: 0, max: 127, def: 64, unit: "", kind: "continuous", cc: 69 },
+    { id: "head4_send", name: "H4 FX Send", slot: "fx4", type: "float", min: 0, max: 127, def: 64, unit: "", kind: "continuous", cc: 70 },
     { id: "mark_time", name: "Mark Length", slot: "mt", type: "float", min: 0, max: 1, def: 0.54645, unit: "", kind: "continuous", cc: 95 },   // a position: see showMarkTime
     { id: "tempo", name: "Tempo", slot: "bpm", type: "float", min: 40, max: 240, def: 120, unit: "", kind: "continuous", cc: null },   // used when the host has none
     { id: "overdub_fade", name: "Overdub Fade", slot: "odf", type: "float", min: 0, max: 100, def: 0, unit: "%", kind: "continuous", cc: 49 },
@@ -533,7 +533,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "input_mute", name: "Input Mute", slot: "inmu", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 48 },
     { id: "rec_auto", name: "Rec Mode", slot: "auto", type: "stepped", labels: ["Manual", "Auto Start", "Auto Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: null },   // 1.0 and 1.1; Auto now
     { id: "rec_auto_on", name: "Auto", slot: "autoOn", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 96 },
-    { id: "input_send", name: "In FX Send", slot: "fxin", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 50 },
+    { id: "input_send", name: "In FX Send", slot: "fxin", type: "float", min: 0, max: 127, def: 64, unit: "", kind: "continuous", cc: 50 },
     { id: "fx_reset", name: "FX Reset", slot: "fxr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 100 },
     { id: "fx_mod_reset", name: "FX Reset Mods", slot: "fxm", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 101 },
     { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 97 },
@@ -1472,7 +1472,7 @@ document.addEventListener("DOMContentLoaded", () => {
   {
     const el = document.getElementById("inputSend"), st = paramMap.get("input_send"), val = el.querySelector(".mark-val");
     Lab.plainKnob(el.querySelector(".mark-dial"), st, { size: 18, grab: el, reset: () => resetParam("input_send") });
-    el.title = "How much of the input the effects hear. Each head's FX Send sets how much of it they hear. The loop records only the input; the effects are heard, never recorded. Shift-drag fine, double-click 127";
+    el.title = "How much of the input the effects hear. Each head's FX Send sets how much of it they hear. The loop records only the input; the effects are heard, never recorded. Shift-drag fine, double-click 64";
     const show = () => { val.textContent = st.getScaledValue().toFixed(Lab.fine() ? 1 : 0); };
     st.valueChangedEvent.addListener(show);
     show();
@@ -1526,7 +1526,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
-  ["b2","b3"].forEach(s => makeBtn(s, revBtnRow));   // Wet On isn't on the panel: Wet Mix does it
+  ["b2","b3"].forEach(s => makeBtn(s, revBtnRow));   // Wet On isn't on the panel: Return does it
   // B3 is Sync on DLY and Direction on SLIP. The plugin retags it per mode, so keep the element.
   b3El = revBtnRow.querySelector('[data-param="rev_route"]');
   b3El.classList.toggle("idle", preMode === "rev");

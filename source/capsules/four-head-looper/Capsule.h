@@ -117,7 +117,7 @@ public:
         for (std::size_t m = 0; m < Effects::modeCount; ++m)
             for (std::size_t f = 0; f < Effects::faderCount; ++f)
                 fx.faders[m][f] = get (*faders[m][f]);
-        // Wet On is no longer a control: Wet Mix at 0 does the same.
+        // Wet On is no longer a control: Return at 0 does the same.
         fx.on = { true, true, true };
         fx.hold = { isOn (param::revFreeze), isOn (param::dlyHold), isOn (param::slipHold) };
         fx.inputSend = get (param::inputSend) / 127.0f;
@@ -231,15 +231,13 @@ public:
                 burst += send.heard * send.level * capacitors.takeSend();
                 return shaped;
             });
-            const auto [wet, dry, fromInput] = effects.process ({ l, r }, sent, burst);
+            const auto wet = effects.process ({ l, r }, sent, burst).wet;
             looper.record (mono, std::max (std::abs (l), std::abs (r)));
             // Each half of Monitor Balance only turns the other side down.
             const auto hearInput = std::min (1.0f, 2.0f * (1.0f - mix)), hearLoop = std::min (1.0f, 2.0f * mix);
-            // DLY and SLIP turn down only what is sent to them: the rest of the input and of a head
-            // stays up.
-            const auto inputKept = 1.0f - (1.0f - dry) * fromInput;
-            left[i] = ceiling (inputKept * l * hearInput + dry * sent.left * hearLoop + (loop.left - sent.left) * hearLoop + wet.left);
-            right[i] = ceiling (inputKept * r * hearInput + dry * sent.right * hearLoop + (loop.right - sent.right) * hearLoop + wet.right);
+            // The effects' Return comes back on top, as a bus's does.
+            left[i] = ceiling (l * hearInput + loop.left * hearLoop + wet.left);
+            right[i] = ceiling (r * hearInput + loop.right * hearLoop + wet.right);
             // Nothing broken goes out either: the effects could make one. A bit check, for fast maths.
             if (!rumination::isSane (left[i]) || !rumination::isSane (right[i]))
                 left[i] = right[i] = 0.0f;

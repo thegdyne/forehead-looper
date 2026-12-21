@@ -9,9 +9,10 @@
 #include <cstddef>
 
 // REV, DLY and SLIP: what they hear, how they sound, and how the one that is on is mixed in. All
-// three run all the time, so a tail is still there when its mode comes back. They come after the
-// loop: they hear the input (Input Send) and the heads (each head's FX Send), and are heard on top
-// of the output. Nothing from them is recorded.
+// three run all the time, so a tail is still there when its mode comes back. They are a bus after
+// the loop: they hear the input (Input Send) and the heads (each head's FX Send), and come back on
+// top of the output at their Return. They never turn the dry sound down, and nothing from them is
+// recorded.
 namespace capsule
 {
 using rumination::Echo, rumination::Frame, rumination::Reverb, rumination::Slip;
@@ -80,8 +81,6 @@ public:
     struct Out
     {
         Frame wet;
-        float dry = 1.0f;         // DLY and SLIP turn down what they hear as they come up
-        float fromInput = 1.0f;   // how much of the input they hear now (Input Send)
     };
 
     // `loop` is what the heads send. `burst` is what the capacitors send.
@@ -108,18 +107,11 @@ public:
         };
 
         Out out;
-        out.fromInput = fromInput;
         for (std::size_t m = 0; m < modeCount; ++m)
         {
-            // DLY's Wet Mix brings the repeats up over the dry sound to half way, then takes the
-            // dry sound down.
-            const auto level = weight[m] * (m == dly ? std::min (1.0f, 2.0f * amount[m]) : amount[m]);
+            const auto level = weight[m] * amount[m];   // the Return
             out.wet.left += level * returns[m].left;
             out.wet.right += level * returns[m].right;
-            if (m == dly)
-                out.dry -= weight[m] * on[m] * std::max (0.0f, 2.0f * amount[m] - 1.0f);
-            else if (m == slip)
-                out.dry -= 0.88f * level * on[m];
         }
         return out;
     }

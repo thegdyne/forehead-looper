@@ -7,8 +7,10 @@ Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
 - **The loop records only what comes in.** The effects come after the loop: you hear them on top,
   and they are never recorded, so overdubs stay as clear as what you played. A project that relied
   on REV or SLIP being recorded will now sound drier.
-- **In → FX** (CC 50): how much of the input the effects hear, beside each head's FX Send. REV, DLY
-  and SLIP all hear the same: the input and the heads.
+- **The effects are a bus.** **In → FX** (CC 50) and each head's FX Send feed them; **Return** (F6,
+  was Wet Mix) is how loud they come back. A new copy starts at Return 100 % with every send at
+  halfway. REV, DLY and SLIP all hear the same, and none of them turns the dry sound down any more:
+  DLY above 50 % and SLIP used to.
 - **Auto** (CC 96) in place of Rec Mode: press REC and it records when you play. Press REC again to
   set the loop.
 - **Reset** (CC 100) and **Reset Mods** (CC 101) for the effect on screen.
@@ -24,11 +26,11 @@ Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
 - **Each copy has its own Lorenz:** two ForeHeads in a project start at different places on the
   attractor, so their modulation doesn't move together.
 - **Output meter** beside the input meter.
-- **Fewer switches:** Wet On is gone (Wet Mix at 0 does it, and CC 77 is free), and so is Rev Route
+- **Fewer switches:** Wet On is gone (Return at 0 does it, and CC 77 is free), and so is Rev Route
   (In → FX does it). CC 102 is still Sync on DLY and Direction on SLIP, and does nothing on REV.
-  A 1.1 project saved with a mode's Wet On off now has that effect on: pull its Wet Mix down. MIDI
+  A 1.1 project saved with a mode's Wet On off now has that effect on: pull its Return down. MIDI
   you learned to Wet On, Rev Route or Rec Mode still loads but does nothing: learn it again on
-  Wet Mix, In → FX or Auto.
+  Return, In → FX or Auto.
 
 ## 1.1.0
 

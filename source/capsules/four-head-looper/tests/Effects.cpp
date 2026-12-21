@@ -67,7 +67,7 @@ TEST_CASE ("Effects: DLY repeats the input at its time, and Wet On stops it hear
 TEST_CASE ("Effects: DLY's repeats go left, right at full Ping-Pong, under the dry sound", "[capsule][effects]")
 {
     Rig rig (capsule::Effects::dly);
-    rig.settings.effects.faders[capsule::Effects::dly] = { 100.0f, 50.0f, 100.0f, 100.0f, 0.0f, 35.0f };
+    rig.settings.effects.faders[capsule::Effects::dly] = { 100.0f, 50.0f, 100.0f, 100.0f, 0.0f, 70.0f };
     rig.run (48000, 0.0f);
     rig.run (480, 0.25f);
     CHECK (rig.left[240] == Catch::Approx (0.25f).margin (0.001));   // the dry sound isn't turned down
@@ -134,14 +134,14 @@ TEST_CASE ("Effects: SLIP plays the input back a window later", "[capsule][effec
     CHECK (rig.left[4800 - 240] > 0.2f);
 }
 
-TEST_CASE ("Effects: with Input Send at 0 they don't hear the input, and the input isn't turned down", "[capsule][effects]")
+TEST_CASE ("Effects: with Input Send at 0 they don't hear the input", "[capsule][effects]")
 {
     Rig rig (capsule::Effects::dly);
     rig.settings.effects.faders[capsule::Effects::dly] = { 100.0f, 50.0f, 0.0f, 100.0f, 0.0f, 100.0f };
     rig.settings.effects.inputSend = 0.0f;
     rig.run (48000, 0.0f);
     rig.run (480, 0.25f);
-    CHECK (rig.left[240] == Catch::Approx (0.25f).margin (0.001));   // Wet Mix at 100 turns down only what DLY hears
+    CHECK (rig.left[240] == Catch::Approx (0.25f).margin (0.001));   // the dry sound is never turned down
     rig.run (9600, 0.0f);
     CHECK (biggest (rig.left) < 0.001f);
 }
