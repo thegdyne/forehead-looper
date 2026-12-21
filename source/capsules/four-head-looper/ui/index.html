@@ -174,6 +174,12 @@
   @keyframes waiting { 50% { opacity: 0.45; } }
   [data-param="rec_toggle"].waiting .pill-btn { animation: waiting 1s infinite; }
   .lorenz-speed-box, .cap-mix-box { position: relative; }
+  /* The library's input strip is narrower than this page's input meter, which carries the threshold. */
+  .in-plugin .input-strip #inputMeter { width: 130px; }
+  .in-plugin .input-strip .output-strip { margin-left: 10px; font-size: 10px; color: var(--cream-dim); }
+  /* B3 does nothing on REV: Sync is DLY's, Direction is SLIP's. */
+  .pill-ctrl.idle { opacity: 0.35; pointer-events: none; }
+  .fx-head { display: flex; align-items: center; gap: 8px; }
   .deck .pane:last-child { justify-content: space-between; }
 </style>
 </head>
@@ -264,8 +270,10 @@
         <div class="pane">
           <div class="section-label">
             <span id="prePaneTitle">Reverb</span>
-            <span style="display:flex;align-items:center;gap:8px;">
-              <button class="mod-reset-btn" id="btnResetRevMod" title="Reset all pre-looper mod attenuverters to 0">Mod Zero</button>
+            <span class="fx-head">
+              <span class="mark-time" id="inputSend" data-param="input_send"><span class="mark-dial"></span>In &#8594; FX <span class="mark-val" data-value></span></span>
+              <button class="mod-reset-btn" id="btnFxReset" data-param="fx_reset" style="position:relative;" title="F1 to F6 and the type of the effect on screen back to where they start">Reset</button>
+              <button class="mod-reset-btn" id="btnResetRevMod" data-param="fx_mod_reset" style="position:relative;" title="F1 to F6's modulation to 0, for the effect on screen">Reset Mods</button>
               <span id="typeReadout" style="color:var(--cyan);font-family:ui-monospace,monospace;">HALL</span>
             </span>
           </div>
@@ -323,7 +331,7 @@
           <div class="section-label">
             <span>Record &amp; Play</span>
             <span style="display:flex;align-items:center;gap:8px;">
-              <button class="mod-reset-btn auto-btn" id="btnAuto" data-param="rec_auto" title="How REC works. Manual: it records when you press it. Auto Start: press it, and it records when you play. Auto Start + Stop: it also sets the loop after 2 seconds of quiet. It can't be changed during a recording">Rec: Manual</button>
+              <button class="mod-reset-btn auto-btn" id="btnAuto" data-param="rec_auto_on" title="Auto: press REC, and it starts recording when the input passes the red line on the meter. Press REC again to set the loop">Auto</button>
               <button class="mod-reset-btn" id="btnClear" data-param="clear_loop" style="position:relative;" title="Empty the loop">Clear</button>
               <span>Stage: <span id="stageBadge" style="color:var(--amber);display:inline-block;min-width:140px;font-variant-numeric:tabular-nums;">LIVE</span></span>
             </span>
@@ -379,7 +387,7 @@ document.addEventListener("DOMContentLoaded", () => {
     rev_amt:      { name: "Wet Mix", type: "float",   min: 0.0, max: 1.0, def: 0.5, unit: "%" },
     rev_wet_on:   { name: "WET ON",  type: "bool",    min: 0,   max: 1,   def: 1,    unit: "" },
     rev_freeze:   { name: "FREEZE",  type: "bool",    min: 0,   max: 1,   def: 0,    unit: "" },
-    rev_route:    { name: "ROUTE",   type: "stepped", labels: REV_ROUTES, min: 0, max: 2, def: 1, unit: "" },
+    rev_route:    { name: "—",       type: "stepped", labels: ["—", "—", "—"], min: 0, max: 2, def: 1, unit: "" },
     rev_type:     { name: "Type",    type: "stepped", labels: REV_TYPES,  min: 0, max: 7, def: 3, unit: "" }
   };
 
@@ -461,9 +469,9 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "head4_loop", name: "H4 Loop", slot: "p5", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 23 },
 
     // Pre-Looper Buttons B1-B3 (REV defaults: B1 WET ON = 1, B3 ROUTE = BOTH = 1)
-    { id: "rev_wet_on", name: "WET ON", slot: "b1", type: "bool",    min: 0, max: 1, def: 1, unit: "", kind: "toggle", cc: 77 },
+    { id: "rev_wet_on", name: "WET ON", slot: "b1", type: "bool",    min: 0, max: 1, def: 1, unit: "", kind: "toggle", cc: null },   // not on the panel: Wet Mix does it
     { id: "rev_freeze", name: "FREEZE", slot: "b2", type: "bool",    min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 105 },
-    { id: "rev_route",  name: "ROUTE",  slot: "b3", type: "stepped", labels: REV_ROUTES, min: 0, max: 2, def: 1, unit: "", kind: "choice", cc: 102 },
+    { id: "rev_route",  name: "—",      slot: "b3", type: "stepped", labels: ["—", "—", "—"], min: 0, max: 2, def: 1, unit: "", kind: "choice", cc: 102 },   // DLY's Sync, SLIP's Direction
 
     // Transport / Trigger Buttons
     { id: "rec_toggle",  name: "REC",    slot: "bt1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle",  cc: 103 },
@@ -510,7 +518,11 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "head4_mute", name: "H4 Mute", slot: "mu4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 63 },
     { id: "fine", name: "Fine", slot: "fine", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 99 },
     { id: "input_mute", name: "Input Mute", slot: "inmu", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 48 },
-    { id: "rec_auto", name: "Rec Mode", slot: "auto", type: "stepped", labels: ["Manual", "Auto Start", "Auto Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: 96 },
+    { id: "rec_auto", name: "Rec Mode", slot: "auto", type: "stepped", labels: ["Manual", "Auto Start", "Auto Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: null },   // 1.0 and 1.1; Auto now
+    { id: "rec_auto_on", name: "Auto", slot: "autoOn", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 96 },
+    { id: "input_send", name: "In FX Send", slot: "fxin", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 50 },
+    { id: "fx_reset", name: "FX Reset", slot: "fxr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 100 },
+    { id: "fx_mod_reset", name: "FX Reset Mods", slot: "fxm", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 101 },
     { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 97 },
 
     // Capacitors: fire one, or empty them all
@@ -1216,6 +1228,7 @@ document.addEventListener("DOMContentLoaded", () => {
     typeLabelTitle.textContent = m.type;
     if (typeRow) typeRow.setLabels(m.specs.rev_type.labels);
     document.getElementById("bpmBox").style.opacity = preMode === "slip" ? "0.35" : "";
+    revBtnRow.querySelector('[data-param="rev_route"]')?.classList.toggle("idle", preMode === "rev");
     updateModeReadout();
   }
 
@@ -1428,9 +1441,25 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Reset Buttons
-  document.getElementById("btnResetRevMod").onclick = () => {
-    ["rev_size", "rev_decay", "rev_predelay", "rev_tone", "rev_shim", "rev_amt"].forEach(id => setModAtt(id, 0));
-  };
+  // The effect on screen: its F1 to F6 and type, or their modulation. A button or its CC.
+  const FX_FADERS = ["rev_size", "rev_decay", "rev_predelay", "rev_tone", "rev_shim", "rev_amt"];
+  [["fx_reset", "btnFxReset", () => [...FX_FADERS, "rev_type"].forEach(resetParam)],
+   ["fx_mod_reset", "btnResetRevMod", () => FX_FADERS.forEach(id => setModAtt(id, 0))]].forEach(([id, btnId, run]) => {
+    const st = paramMap.get(id), b = document.getElementById(btnId);
+    b.insertAdjacentHTML("afterbegin", `<span class="cc-badge" style="top:-9px;right:0;">CC ${st.def.cc}</span>`);
+    st.valueChangedEvent.addListener(v => { b.classList.toggle("fired", v > 0.5); if (v > 0.5) run(); });
+    b.onclick = () => { st.setNormalisedValue(1); setTimeout(() => st.setNormalisedValue(0), 140); };
+  });
+
+  // In -> FX: how much of the input the effects hear, beside each head's FX Send.
+  {
+    const el = document.getElementById("inputSend"), st = paramMap.get("input_send"), val = el.querySelector(".mark-val");
+    Lab.plainKnob(el.querySelector(".mark-dial"), st, { size: 18, grab: el, reset: () => resetParam("input_send") });
+    el.title = "How much of the input the effects hear. Each head's FX Send sets how much of it they hear. The loop records only the input; the effects are heard, never recorded. Shift-drag fine, double-click 127";
+    const show = () => { val.textContent = st.getScaledValue().toFixed(Lab.fine() ? 1 : 0); };
+    st.valueChangedEvent.addListener(show);
+    show();
+  }
   const headModResetRow = document.getElementById("headModResetRow");
   const HEAD_RESETS = [
     { key: "knobs", text: "Knobs", tip: "Pos fully left, Size and Vol fully right, Pitch at noon",
@@ -1480,7 +1509,8 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
-  ["b1","b2","b3"].forEach(s => makeBtn(s, revBtnRow));
+  ["b2","b3"].forEach(s => makeBtn(s, revBtnRow));   // Wet On isn't on the panel: Wet Mix does it
+  revBtnRow.querySelector('[data-param="rev_route"]').classList.toggle("idle", preMode === "rev");
   ["bt1","bt2","bt3","bt4"].forEach(s => makeBtn(s, loopBtnRowTop));
   ["bb1","bb2","bb3","bb4"].forEach(s => makeBtn(s, loopBtnRowBot));
 
@@ -1512,15 +1542,14 @@ document.addEventListener("DOMContentLoaded", () => {
     m.valueChangedEvent.addListener(v => mute.classList.toggle("fired", v > 0.5));
   }
 
-  // Hands-free recording (in the plugin): off, starts by itself, or starts and stops
-  const autoState = paramMap.get("rec_auto"), threshold = paramMap.get("rec_threshold");
+  // Hands-free recording (in the plugin): Auto starts the recording when the input passes the threshold
+  const autoState = paramMap.get("rec_auto_on"), threshold = paramMap.get("rec_threshold");
   {
     const btn = document.getElementById("btnAuto"), wrap = document.getElementById("recThreshold"), line = wrap.querySelector(".threshold");
     const paint = () => {
-      const choice = autoState.getScaledValue();
-      btn.textContent = `Rec: ${autoState.def.labels[choice]}`;
-      btn.classList.toggle("on", choice > 0);
-      wrap.classList.toggle("auto-on", choice > 0);
+      const on = autoState.getNormalisedValue() > 0.5;
+      btn.classList.toggle("on", on);
+      wrap.classList.toggle("auto-on", on);
       // The meter's bars are 6 px in from its edges, -60 to 0 dB as the threshold is.
       line.style.left = `calc(6px + (100% - 12px) * ${threshold.getNormalisedValue()})`;
       line.querySelector("span").textContent = `${threshold.getScaledValue().toFixed(Lab.fine() ? 1 : 0)}dB`;
@@ -1528,7 +1557,7 @@ document.addEventListener("DOMContentLoaded", () => {
     paint();
     autoState.valueChangedEvent.addListener(paint);
     threshold.valueChangedEvent.addListener(paint);
-    btn.onclick = () => autoState.setNormalisedValue(((autoState.getScaledValue() + 1) % 3) / 2);
+    btn.onclick = () => autoState.setNormalisedValue(autoState.getNormalisedValue() > 0.5 ? 0 : 1);
     Lab.slides(line, wrap, threshold, 6);
     line.addEventListener("dblclick", () => resetParam("rec_threshold"));
   }
@@ -1810,12 +1839,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // The real loop and input, from the plugin (Capsule.h, live).
     const hitMeter = Lab.meter(document.getElementById("inputMeter"), 2, document.getElementById("clipLight"));
+    const outMeter = Lab.output({ width: 90 });
+    document.querySelector(".input-strip").appendChild(outMeter.el);
     const recLabel = document.querySelector('[data-param="rec_toggle"] .pill-btn span:last-child');
     recLabel.parentElement.title = "Record a loop, then set its length; after that, overdub on and off";
     const marks = [2, 3, 4].map(h => document.querySelector(`[data-param="mark_head_${h}"] .pill-btn`));
     marks.forEach((m, i) => { m.title = `Press just after something you like: H${i + 2} loops what came just before it (Mark length), as soon as the loop is set`; });
     plugin.onLive((live, changed) => {
       if (changed.includes("input")) hitMeter(live.input);
+      if (changed.includes("output")) outMeter.hit(live.output);
       loopState = live.state[0];
       document.getElementById("btnAuto").disabled = loopState === 1;   // not during a recording
       lorenzAt = live.lorenz;

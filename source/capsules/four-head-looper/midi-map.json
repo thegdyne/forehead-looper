@@ -83,8 +83,8 @@
     {"id": "slip_direction", "name": "Slip Direction", "kind": "choice", "cc": null, "options": ["Forward", "Both", "Reverse"], "values": "pedal"},
     {"id": "slip_interval", "name": "Slip Interval", "kind": "choice", "cc": null, "options": ["Oct Dn", "Min 3rd", "Maj 3rd", "4th", "5th", "Oct Up", "Detune"], "values": "pedal"},
     {"id": "pre_mode", "name": "Mode", "kind": "choice", "cc": 66, "options": ["REV", "DLY", "SLIP"], "values": "pedal"},
-    {"id": "rec_auto", "name": "Rec Mode", "kind": "choice", "cc": 96, "options": ["Manual", "Auto Start", "Auto Start + Stop"], "values": "pedal"},
-    {"id": "rev_wet_on", "name": "Rev Wet On", "kind": "toggle", "cc": 77},
+    {"id": "rec_auto", "name": "Rec Mode", "kind": "choice", "cc": null, "options": ["Manual", "Auto Start", "Auto Start + Stop"], "values": "pedal"},
+    {"id": "rev_wet_on", "name": "Rev Wet On", "kind": "toggle", "cc": null},
     {"id": "rev_freeze", "name": "Rev Freeze", "kind": "toggle", "cc": 105},
     {"id": "dly_wet_on", "name": "Dly Wet On", "kind": "toggle", "cc": null},
     {"id": "dly_hold", "name": "Dly Hold", "kind": "toggle", "cc": null},
@@ -121,6 +121,10 @@
     {"id": "head3_mute", "name": "H3 Mute", "kind": "toggle", "cc": 62},
     {"id": "head4_mute", "name": "H4 Mute", "kind": "toggle", "cc": 63},
     {"id": "fine", "name": "Fine", "kind": "toggle", "cc": 99, "reaction": "momentary"},
-    {"id": "input_mute", "name": "Input Mute", "kind": "toggle", "cc": 48}
+    {"id": "input_mute", "name": "Input Mute", "kind": "toggle", "cc": 48},
+    {"id": "input_send", "name": "In FX Send", "kind": "continuous", "cc": 50},
+    {"id": "rec_auto_on", "name": "Auto", "kind": "toggle", "cc": 96},
+    {"id": "fx_reset", "name": "FX Reset Knobs", "kind": "trigger", "cc": 100, "reaction": "momentary"},
+    {"id": "fx_mod_reset", "name": "FX Reset Mods", "kind": "trigger", "cc": 101, "reaction": "momentary"}
   ]
 }

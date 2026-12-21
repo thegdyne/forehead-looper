@@ -50,15 +50,21 @@ From the [latest release](https://github.com/thegdyne/forehead-looper/releases/l
 
 ## The controls
 
-- **Rec mode:** Manual, Auto Start (press REC and it waits for you to play) or Auto Start + Stop (it
-  also sets the loop after 2 seconds of quiet). The red line on the input meter is the level it
-  waits for.
+- **Auto:** press REC and it waits for you to play, then records. Press REC again to set the loop.
+  The red line on the input meter is the level it waits for.
+- **The loop records only what comes in.** The effects come after it: you hear them, but they are
+  never recorded.
 - **Mark 2, 3, 4:** press just after something you like. That head loops the moment before your
   press, as soon as there is a loop. **Mark length** sets how much it takes.
 - **Overdub fade:** while you overdub, how much of the loop each pass takes away. Off, layers add up.
 - **Input mute,** beside the input level: the loop plays on.
 - **FINE:** while it is held, the knobs on your MIDI controller move 12 times less.
-- **FX**, beside each head's Pan: how much of that head goes to the effects.
+- **FX**, beside each head's Pan: how much of that head goes to the effects. **In → FX**, above the
+  effects, is how much of the input goes to them.
+- **Reset** and **Reset Mods**, above the effects: the effect on screen's F1 to F6 and type, or
+  their modulation, back to where they start.
+- **Freeze** (REV) and **Hold** (DLY, SLIP) keep what the effect has and take nothing new in. Wet Mix
+  at 0 turns the effect off.
 - **Monitor Balance:** what you hear, from your live playing to the loop. In the middle both are at
   full level. If the plugin is on a send, set it to LOOP ONLY, or you will hear your live sound
   twice.

@@ -12,9 +12,9 @@
 #include <utility>
 
 // ForeHead Looper. Input level, the loop and its four heads (Looper.h), the effects (Effects.h),
-// the Lorenz modulation of the heads and of F1 to F6 (Lorenz.h), and Monitor Balance. The effects
-// hear the input and the loop, are added on top of it, and are recorded into the loop with
-// the input. Each head has its own send to the effects and a capacitor (Capacitors.h). The page
+// the Lorenz modulation of the heads and of F1 to F6 (Lorenz.h), and Monitor Balance. The loop
+// records only the input. The effects come after it: they hear the input (Input Send) and each head
+// (its FX Send), and are added on top of the output. Each head has a capacitor (Capacitors.h). The page
 // (ui/index.html) is the v25 mock-up with an input meter. Mark 2 to 4 set their head to loop what
 // was just heard (followMarks).
 namespace capsule
@@ -62,7 +62,7 @@ public:
         param::resetKnobs1.id, param::resetKnobs2.id, param::resetKnobs3.id, param::resetKnobs4.id,
         param::resetMods1.id, param::resetMods2.id, param::resetMods3.id, param::resetMods4.id,
         param::capTrig1.id, param::capTrig2.id, param::capTrig3.id, param::capTrig4.id, param::capReset.id,
-        param::fine.id,
+        param::fine.id, param::fxReset.id, param::fxModReset.id,
     };
     static constexpr const params::BoolParameter* midiFine = &param::fine;
 
@@ -103,9 +103,10 @@ public:
         for (std::size_t m = 0; m < Effects::modeCount; ++m)
             for (std::size_t f = 0; f < Effects::faderCount; ++f)
                 fx.faders[m][f] = get (*faders[m][f]);
-        fx.on = { isOn (param::revWetOn), isOn (param::dlyWetOn), isOn (param::slipWetOn) };
+        // Wet On is no longer a control: Wet Mix at 0 does the same.
+        fx.on = { true, true, true };
         fx.hold = { isOn (param::revFreeze), isOn (param::dlyHold), isOn (param::slipHold) };
-        fx.revRoute = index (param::revRoute);
+        fx.inputSend = get (param::inputSend) / 127.0f;
         fx.revType = index (param::revType);
         // The knob, not where the modulation takes it: at 0 the type keeps its own gap.
         fx.revOwnPreDelay = get (param::revPredelay) < 0.5f;
@@ -120,7 +121,7 @@ public:
             get (param::mix) / 100.0f,
             { get (recToggle) >= 0.5f,
               get (clearLoop) >= 0.5f,
-              static_cast<Looper::Auto> (std::clamp (index (param::recAuto), 0, 2)),
+              isOn (recAutoOn) ? Looper::Auto::start : Looper::Auto::off,
               std::pow (10.0f, get (recThreshold) / 20.0f),
               { head (head1Pos, head1Size, head1Pitch, head1Vol, head1Loop, trigHead1),
                 head (head2Pos, head2Size, head2Pitch, head2Vol, head2Loop, trigHead2),
@@ -173,7 +174,7 @@ public:
             tempo = static_cast<double> (settings.tempo);
         shownTempo.store (static_cast<float> (tempo), std::memory_order_relaxed);
         const auto gainTo = gainOf (settings);
-        float peakL = 0.0f, peakR = 0.0f;
+        float peakL = 0.0f, peakR = 0.0f, outPeakL = 0.0f, outPeakR = 0.0f;
         for (int i = 0; i < samples; ++i)
         {
             // The modulation moves every 32 samples, under a millisecond.
@@ -213,13 +214,17 @@ public:
                 burst += send.heard * send.level * capacitors.takeSend();
                 return shaped;
             });
-            const auto [wet, recorded, dry] = effects.process ({ l, r }, sent, burst);
-            looper.record (mono + 0.5f * (recorded.left + recorded.right), std::max (std::abs (l), std::abs (r)));
+            const auto [wet, dry, fromInput] = effects.process ({ l, r }, sent, burst);
+            looper.record (mono, std::max (std::abs (l), std::abs (r)));
             // Each half of Monitor Balance only turns the other side down.
             const auto hearInput = std::min (1.0f, 2.0f * (1.0f - mix)), hearLoop = std::min (1.0f, 2.0f * mix);
-            // DLY and SLIP turn down only what is sent to them: the rest of a head stays up.
-            left[i] = dry * (l * hearInput + sent.left * hearLoop) + (loop.left - sent.left) * hearLoop + wet.left;
-            right[i] = dry * (r * hearInput + sent.right * hearLoop) + (loop.right - sent.right) * hearLoop + wet.right;
+            // DLY and SLIP turn down only what is sent to them: the rest of the input and of a head
+            // stays up.
+            const auto inputKept = 1.0f - (1.0f - dry) * fromInput;
+            left[i] = inputKept * l * hearInput + dry * sent.left * hearLoop + (loop.left - sent.left) * hearLoop + wet.left;
+            right[i] = inputKept * r * hearInput + dry * sent.right * hearLoop + (loop.right - sent.right) * hearLoop + wet.right;
+            outPeakL = std::max (outPeakL, std::abs (left[i]));
+            outPeakR = std::max (outPeakR, std::abs (right[i]));
         }
         looper.publish();
         followMarks (settings);
@@ -238,6 +243,8 @@ public:
         }
         raise (inputL, peakL);
         raise (inputR, peakR);
+        raise (outputL, outPeakL);
+        raise (outputR, outPeakR);
     }
 
     // After process: the controls a mark moves, for the plugin to set.
@@ -265,6 +272,9 @@ public:
         // The input's peaks since the last call, after Input.
         const std::array input { inputL.exchange (0.0f, std::memory_order_relaxed), inputR.exchange (0.0f, std::memory_order_relaxed) };
         out ("input", input);
+        // The output's peaks since the last call, as the host gets it.
+        const std::array output { outputL.exchange (0.0f, std::memory_order_relaxed), outputR.exchange (0.0f, std::memory_order_relaxed) };
+        out ("output", output);
         // 0 empty, 1 recording, 2 playing, 3 overdubbing, 4 waiting for the threshold; the loop's length in seconds; the rate.
         const std::array state { static_cast<float> (looper.state()) };
         out ("state", state);
@@ -492,7 +502,7 @@ private:
     std::atomic<bool> tempoFromHost { false };
     double rate = 48000.0;
     float glide = 1.0f, gain = 1.0f, mix = 1.0f;
-    std::atomic<float> inputL { 0.0f }, inputR { 0.0f };
+    std::atomic<float> inputL { 0.0f }, inputR { 0.0f }, outputL { 0.0f }, outputR { 0.0f };
     std::array<std::atomic<float>, 3> lorenzAt {};
     std::array<float, Looper::waveBins> wave {};   // message thread
 };

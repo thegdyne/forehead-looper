@@ -9,7 +9,9 @@
 #include <cstddef>
 
 // REV, DLY and SLIP: what they hear, how they sound, and how the one that is on is mixed in. All
-// three run all the time, so a tail is still there when its mode comes back.
+// three run all the time, so a tail is still there when its mode comes back. They come after the
+// loop: they hear the input (Input Send) and the heads (each head's FX Send), and are heard on top
+// of the output. Nothing from them is recorded.
 namespace capsule
 {
 using rumination::Echo, rumination::Frame, rumination::Reverb, rumination::Slip;
@@ -30,7 +32,8 @@ public:
             { 80.0f, 30.0f, 0.0f, 82.0f, 60.0f, 0.0f },
         } };
         std::array<bool, modeCount> on {}, hold {};
-        int revRoute = 1, revType = 3;             // Input, Both, Loop
+        int revType = 3;
+        float inputSend = 1.0f;                    // how much of the input they hear, 0 to 1
         bool revOwnPreDelay = true;                // Pre-Delay at 0: the type's own
         bool dlySync = false;
         int dlyDivision = 1;
@@ -71,18 +74,17 @@ public:
             amountTarget[m] = s.faders[m][5] / 100.0f;
             onTarget[m] = s.on[m] ? 1.0f : 0.0f;
         }
-        inputTarget = s.revRoute < 2 ? 1.0f : 0.0f;
-        loopTarget = s.revRoute > 0 ? 1.0f : 0.0f;
+        inputTarget = std::clamp (s.inputSend, 0.0f, 1.0f);
     }
 
     struct Out
     {
         Frame wet;
-        Frame recorded;   // the part that goes into the loop: not DLY, which hears the loop again
-        float dry = 1.0f;         // DLY and SLIP turn the input and the loop down as they come up
+        float dry = 1.0f;         // DLY and SLIP turn down what they hear as they come up
+        float fromInput = 1.0f;   // how much of the input they hear now (Input Send)
     };
 
-    // `burst` is what the capacitors send: it goes in whatever Wet On says.
+    // `loop` is what the heads send. `burst` is what the capacitors send: it goes in whatever Wet On says.
     Out process (Frame input, Frame loop, float burst = 0.0f) noexcept
     {
         for (std::size_t m = 0; m < modeCount; ++m)
@@ -91,22 +93,22 @@ public:
             amount[m] += (amountTarget[m] - amount[m]) * glide;
             on[m] += (onTarget[m] - on[m]) * glide;
         }
-        toReverb += (inputTarget - toReverb) * glide;
-        loopToReverb += (loopTarget - loopToReverb) * glide;
+        fromInput += (inputTarget - fromInput) * glide;
 
-        // Wet On stops what goes in, so the tail rings out.
-        const auto send = [&] (Mode m, float inputLevel, float loopLevel) {
-            return Frame { on[m] * (inputLevel * input.left + loopLevel * loop.left) + burst,
-                                   on[m] * (inputLevel * input.right + loopLevel * loop.right) + burst };
+        // All three hear the same. Wet On stops what goes in, so the tail rings out.
+        const auto send = [&] (Mode m) {
+            return Frame { on[m] * (fromInput * input.left + loop.left) + burst,
+                           on[m] * (fromInput * input.right + loop.right) + burst };
         };
-        const auto toSlip = send (slip, 1.0f, 0.65f);
+        const auto toSlip = send (slip);
         const std::array<Frame, modeCount> returns {
-            reverb.tick (send (rev, toReverb, loopToReverb)),
-            echo.tick (send (dly, 1.0f, 1.0f)),
+            reverb.tick (send (rev)),
+            echo.tick (send (dly)),
             follower.tick (0.5f * (toSlip.left + toSlip.right)),
         };
 
         Out out;
+        out.fromInput = fromInput;
         for (std::size_t m = 0; m < modeCount; ++m)
         {
             // DLY's Wet Mix brings the repeats up over the dry sound to half way, then takes the
@@ -115,13 +117,8 @@ public:
             out.wet.left += level * returns[m].left;
             out.wet.right += level * returns[m].right;
             if (m == dly)
-            {
                 out.dry -= weight[m] * on[m] * std::max (0.0f, 2.0f * amount[m] - 1.0f);
-                continue;
-            }
-            out.recorded.left += level * returns[m].left;
-            out.recorded.right += level * returns[m].right;
-            if (m == slip)
+            else if (m == slip)
                 out.dry -= 0.88f * level * on[m];
         }
         return out;
@@ -135,6 +132,6 @@ private:
     std::size_t mode = rev;
     float modeStep = 0.001f, glide = 0.002f;
     std::array<float, modeCount> weight { 1.0f, 0.0f, 0.0f }, amount {}, amountTarget {}, on {}, onTarget {};
-    float inputTarget = 1.0f, loopTarget = 1.0f, toReverb = 1.0f, loopToReverb = 1.0f;
+    float inputTarget = 1.0f, fromInput = 1.0f;
 };
 }

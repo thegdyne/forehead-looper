@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 (not released yet)
+
+Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
+
+- **The loop records only what comes in.** The effects come after the loop: you hear them on top,
+  and they are never recorded, so overdubs stay as clear as what you played. A project that relied
+  on REV or SLIP being recorded will now sound drier.
+- **In → FX** (CC 50): how much of the input the effects hear, beside each head's FX Send. REV, DLY
+  and SLIP all hear the same: the input and the heads.
+- **Auto** (CC 96) in place of Rec Mode: press REC and it records when you play. Press REC again to
+  set the loop.
+- **Reset** (CC 100) and **Reset Mods** (CC 101) for the effect on screen.
+- **Output meter** beside the input meter.
+- **Fewer switches:** Wet On is gone (Wet Mix at 0 does it, and CC 77 is free), and so is Rev Route
+  (In → FX does it). CC 102 is still Sync on DLY and Direction on SLIP, and does nothing on REV.
+
 ## 1.1.0
 
 Projects saved with 1.0.0 open as they were.

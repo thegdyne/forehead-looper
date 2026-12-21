@@ -1,5 +1,6 @@
 #include <Capsule.h>
 #include <PluginProcessor.h>
+#include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <span>
@@ -131,6 +132,37 @@ TEST_CASE ("Effects: SLIP plays the input back a window later", "[capsule][effec
     rig.run (9600, 0.0f);
     CHECK (std::abs (rig.left[2000]) < 0.01f);
     CHECK (rig.left[4800 - 240] > 0.2f);
+}
+
+TEST_CASE ("Effects: with Input Send at 0 they don't hear the input, and the input isn't turned down", "[capsule][effects]")
+{
+    Rig rig (capsule::Effects::dly);
+    rig.settings.effects.faders[capsule::Effects::dly] = { 100.0f, 50.0f, 0.0f, 100.0f, 0.0f, 100.0f };
+    rig.settings.effects.inputSend = 0.0f;
+    rig.run (48000, 0.0f);
+    rig.run (480, 0.25f);
+    CHECK (rig.left[240] == Catch::Approx (0.25f).margin (0.001));   // Wet Mix at 100 turns down only what DLY hears
+    rig.run (9600, 0.0f);
+    CHECK (biggest (rig.left) < 0.001f);
+}
+
+TEST_CASE ("Effects: the loop records only the input, never the effects", "[capsule][effects][looper]")
+{
+    Rig rig (capsule::Effects::rev);   // REV at full Wet Mix
+    rig.settings.loop.heads[0].loop = true;
+    rig.settings.loop.heads[0].volume = 1.0f;
+    rig.settings.loop.record = true;
+    rig.run (480, 0.25f);
+    rig.run (23520, 0.0f);   // the reverb's tail rings on while it records
+    rig.settings.loop.record = false;
+    rig.settings.effects.faders[capsule::Effects::rev][5] = 0.0f;
+    rig.settings.mix = 1.0f;   // the loop only
+    rig.run (48000, 0.0f);
+    rig.run (24000, 0.0f);   // one time round
+    // The click and the crossfades at the loop's ends; a recorded tail would be thousands more.
+    const auto heard = std::count_if (rig.left.begin(), rig.left.end(), [] (float x) { return std::abs (x) > 0.003f; });
+    CHECK (heard > 400);
+    CHECK (heard < 1200);
 }
 
 TEST_CASE ("ForeHead Looper: holding CC 99 makes the other CCs fine", "[capsule][midi]")
