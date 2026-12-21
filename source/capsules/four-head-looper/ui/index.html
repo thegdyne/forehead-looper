@@ -1826,7 +1826,8 @@ document.addEventListener("DOMContentLoaded", () => {
       slip: ["slip_time", "slip_feedback", "slip_pitch", "slip_tone", "slip_harmony", "slip_amt", "slip_wet_on", "slip_hold", "slip_direction", "slip_interval"]
     };
     const slotEls = SHARED_SLOT_IDS.map(id => document.querySelector(`[data-param="${id}"]`));
-    const tagSlots = () => slotEls.forEach((el, i) => plugin.tag(MODE_PARAMS[preMode][i], el));
+    // Wet On (B1) has no element now: skip it.
+    const tagSlots = () => slotEls.forEach((el, i) => { if (el) plugin.tag(MODE_PARAMS[preMode][i], el); });
     PRE_MODE_ORDER.forEach(mode => SHARED_SLOT_IDS.forEach((slot, i) => {
       const shown = paramMap.get(slot);
       plugin.link(MODE_PARAMS[mode][i], {
