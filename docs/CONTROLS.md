@@ -15,7 +15,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Rev Size | `rev_size` | Knob | 0.5 to 2 x | 1.3 x |
 | Rev Decay | `rev_decay` | Knob | 0.5 to 2 x | 1 x |
 | Rev Pre-Delay | `rev_predelay` | Knob | 0 to 100 ms | 0 ms |
-| Rev Hi Cut | `rev_tone` | Knob | 0 to 100 % | 100 % |
+| Rev Hi Cut | `rev_tone` | Knob | 0 to 100 % | 50 % |
 | Rev Shimmer | `rev_shim` | Knob | 0 to 100 % | 50 % |
 | Rev Wet Mix | `rev_amt` | Knob | 0 to 100 % | 50 % |
 | Dly Time | `dly_time` | Knob | 20 to 1500 ms | 340 ms |
@@ -85,7 +85,7 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Tempo | `tempo` | Knob | 40 to 240 | 120 |
 | Overdub Fade | `overdub_fade` | Knob | 0 to 100 % | 0 % |
 | Rev Route | `rev_route` | Steps | Input, Both, Loop | Both |
-| Rev Type | `rev_type` | Steps | Pedal, Room, Chamber, Hall, Plate, Spring, Shimmer | Hall |
+| Rev Type | `rev_type` | Steps | Pedal, Room, Chamber, Hall, Plate, Spring, Shimmer, Space | Hall |
 | Dly Sync | `dly_sync` | Steps | Free, Sync | Free |
 | Dly Division | `dly_div` | Steps | 1/16, 1/8, 1/8D, 1/4, 1/2 | 1/8 |
 | Slip Direction | `slip_direction` | Steps | Forward, Both, Reverse | Forward |
