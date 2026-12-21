@@ -227,6 +227,7 @@ private:
         float target = 0.0f, gain = 0.0f;
         float leftTarget = 1.0f, rightTarget = 1.0f, left = 1.0f, right = 1.0f;
         bool loops = false;
+        bool whole = true;        // the window is the whole loop
         bool wentRound = false;
         // The place it is fading away from.
         bool leaving = false;
@@ -334,6 +335,7 @@ private:
         head.end = std::min (head.start + size * total, total);
         const auto speed = std::pow (2.0, static_cast<double> (s.semitones) / 12.0);
         head.step = s.size < 0.0f ? -speed : speed;
+        head.whole = size >= 1.0;
         head.fade = std::clamp (static_cast<int> ((head.end - head.start) / (2.0 * speed)), 1, fadeSamples);
     }
 
@@ -361,13 +363,15 @@ private:
         if (head.active && head.fadeLeft == 0)
             turn (head);
 
-        // Equal power: the two sides of a join are different sound, so their levels add as powers.
+        // A smaller window's join is between different sound, so it is equal power. The whole loop's
+        // is the loop running into its own continuation (the margin: an overdub writes on into it),
+        // the same sound on both sides, so it is straight: equal power would swell every pass.
         float in = 1.0f, away = 0.0f;
         if (head.fadeLeft > 0)
         {
             const auto along = 1.0f - static_cast<float> (head.fadeLeft) / static_cast<float> (head.fadeLength);
-            in = std::sin (along * 0.5f * std::numbers::pi_v<float>);
-            away = std::cos (along * 0.5f * std::numbers::pi_v<float>);
+            in = head.whole ? along : std::sin (along * 0.5f * std::numbers::pi_v<float>);
+            away = head.whole ? 1.0f - along : std::cos (along * 0.5f * std::numbers::pi_v<float>);
         }
         float out = 0.0f;
         if (head.active)

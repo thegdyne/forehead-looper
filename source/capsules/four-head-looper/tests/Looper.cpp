@@ -229,7 +229,8 @@ TEST_CASE ("Looper: pitch, reverse and size", "[capsule][looper]")
         for (std::size_t i = 1000; i < rig.out.size(); ++i)
         {
             REQUIRE (rig.out[i] >= ramp (start - 400));
-            REQUIRE (rig.out[i] <= ramp (start + static_cast<int> (window) + 1));
+            // Its joins are equal power, so where both sides are near the same, up to root 2 more.
+            REQUIRE (rig.out[i] <= std::numbers::sqrt2_v<float> * ramp (start + static_cast<int> (window) + 1));
         }
     }
     SECTION ("near the end, a bigger size squeezes against the loop's end and the start stays put")
@@ -421,7 +422,9 @@ TEST_CASE ("Looper: Auto waits for the threshold, and keeps the moment before it
     rig.quiet (960);
     CHECK (rig.live()["state"][0] == 2.0f);
     CHECK (rig.live()["length"][0] == Catch::Approx (160480.0 / rate).margin (0.001));
-    // 10 ms of what came before, then the note.
+    // 10 ms of what came before, then the note: on the next pass, past the first one's fade in.
+    rig.quiet (160480 - 960);
+    rig.quiet (960);
     CHECK (rig.out[400] == Catch::Approx (0.05f));
     CHECK (rig.out[560] == Catch::Approx (0.5f));
     // REC off while it waits: nothing is recorded.
@@ -465,8 +468,8 @@ TEST_CASE ("Looper: Mark sets its head to loop the moment before it, once there 
     head.loop = true;
     rig.quiet (100);
     CHECK (rig.live()["heads"][1] * 192000.0f == Catch::Approx (72200.0f).margin (100.0));
-    rig.quiet (71000);
-    CHECK (rig.live()["heads"][1] * 192000.0f == Catch::Approx (143200.0f).margin (100.0));
+    rig.quiet (70000);   // short of the 20 ms join before the end
+    CHECK (rig.live()["heads"][1] * 192000.0f == Catch::Approx (142200.0f).margin (100.0));
 
     rig.settings.loop.clear = true;
     rig.quiet (100);
@@ -519,7 +522,7 @@ TEST_CASE ("Looper: in the plugin, with the input from the host and REC from a M
         if (dynamic_cast<juce::RangedAudioParameter*> (p)->getParameterID() == "rev_amt")
             p->setValueNotifyingHost (0.0f);
     plugin.prepareToPlay (rate, 480);
-    CHECK (plugin.getTailLengthSeconds() > 1.0e9);
+    CHECK (plugin.getTailLengthSeconds() == 3600.0);   // an hour: infinity isn't safe in a VST3 with fast maths
     juce::AudioBuffer<float> audio (2, 480);
     const auto block = [&] (float level, int press) {
         for (int c = 0; c < 2; ++c)
