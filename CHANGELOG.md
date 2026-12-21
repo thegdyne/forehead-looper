@@ -26,6 +26,9 @@ Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
 - **Output meter** beside the input meter.
 - **Fewer switches:** Wet On is gone (Wet Mix at 0 does it, and CC 77 is free), and so is Rev Route
   (In → FX does it). CC 102 is still Sync on DLY and Direction on SLIP, and does nothing on REV.
+  A 1.1 project saved with a mode's Wet On off now has that effect on: pull its Wet Mix down. MIDI
+  you learned to Wet On, Rev Route or Rec Mode still loads but does nothing: learn it again on
+  Wet Mix, In → FX or Auto.
 
 ## 1.1.0
 

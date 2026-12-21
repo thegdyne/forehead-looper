@@ -14,7 +14,7 @@ constexpr double rate = 48000.0;
 
 struct Rig
 {
-    capsule::Capsule capsule;
+    capsule::Capsule capsule { 1u };   // a fixed seed: the same Lorenz every run
     capsule::Settings settings;
     std::vector<float> left, right;
 
@@ -227,7 +227,7 @@ TEST_CASE ("Effects: a CC for F1 moves the mode that is on", "[capsule][effects]
 
 TEST_CASE ("Capacitors: charge as the head goes round, fire, throw the head about and settle", "[capsule][capacitors]")
 {
-    capsule::Capsule capsule;
+    capsule::Capsule capsule { 1u };   // a fixed seed: the same Lorenz every run
     capsule::Settings settings;
     settings.loop.heads[0].loop = true;
     capsule.prepare (rate, settings);

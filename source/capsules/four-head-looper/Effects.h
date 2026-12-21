@@ -84,7 +84,7 @@ public:
         float fromInput = 1.0f;   // how much of the input they hear now (Input Send)
     };
 
-    // `loop` is what the heads send. `burst` is what the capacitors send: it goes in whatever Wet On says.
+    // `loop` is what the heads send. `burst` is what the capacitors send.
     Out process (Frame input, Frame loop, float burst = 0.0f) noexcept
     {
         for (std::size_t m = 0; m < modeCount; ++m)

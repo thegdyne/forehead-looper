@@ -240,6 +240,9 @@ public:
             const auto inputKept = 1.0f - (1.0f - dry) * fromInput;
             left[i] = ceiling (inputKept * l * hearInput + dry * sent.left * hearLoop + (loop.left - sent.left) * hearLoop + wet.left);
             right[i] = ceiling (inputKept * r * hearInput + dry * sent.right * hearLoop + (loop.right - sent.right) * hearLoop + wet.right);
+            // Nothing broken goes out either: the effects could make one. A bit check, for fast maths.
+            if (!rumination::isSane (left[i]) || !rumination::isSane (right[i]))
+                left[i] = right[i] = 0.0f;
             outPeakL = std::max (outPeakL, std::abs (left[i]));
             outPeakR = std::max (outPeakR, std::abs (right[i]));
         }

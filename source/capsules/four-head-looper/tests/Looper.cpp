@@ -14,7 +14,7 @@ constexpr double rate = 48000.0;
 
 struct Rig
 {
-    capsule::Capsule capsule;
+    capsule::Capsule capsule { 1u };   // a fixed seed: the same Lorenz every run
     capsule::Settings settings;
     std::vector<float> out;
 
@@ -244,6 +244,23 @@ TEST_CASE ("Looper: pitch, reverse and size", "[capsule][looper]")
         rig.quiet (40000);
         for (std::size_t i = 1000; i < rig.out.size(); ++i)
             REQUIRE (rig.out[i] >= ramp (43200 - 400));
+    }
+    SECTION ("Size full with Position moved on is a smaller window, with an equal-power join")
+    {
+        head.loop = false;
+        auto& second = rig.settings.loop.heads[1];
+        second.loop = true;
+        second.size = 1.0f;
+        second.position = 0.5f;
+        rig.settings.loop.record = false;
+        rig.quiet (40000);
+        for (std::size_t i = 1000; i < rig.out.size(); ++i)
+            REQUIRE (rig.out[i] >= ramp (24000 - 1000));
+        // The join from the end (0.48) back to the middle (0.24): straight, it would stay between
+        // them; equal power rises above both half way through.
+        const auto highest = *std::ranges::max_element (rig.out.begin() + 1000, rig.out.end());
+        CHECK (highest > ramp (48000));
+        CHECK (highest <= std::numbers::sqrt2_v<float> * ramp (48000));
     }
     SECTION ("sizes, positions and pitches swept while playing stay in bounds")
     {

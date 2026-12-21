@@ -335,13 +335,15 @@ private:
         head.end = std::min (head.start + size * total, total);
         const auto speed = std::pow (2.0, static_cast<double> (s.semitones) / 12.0);
         head.step = s.size < 0.0f ? -speed : speed;
-        head.whole = size >= 1.0;
+        // The window that results, not Size: Size full with Position moved on is a smaller window.
+        head.whole = head.start <= 0.0 && head.end >= total;
         head.fade = std::clamp (static_cast<int> ((head.end - head.start) / (2.0 * speed)), 1, fadeSamples);
     }
 
     void start (Head& head) noexcept
     {
-        moveTo (head, head.step < 0.0 ? head.end - 1.0 : head.start, true, head.active ? head.fade : startFade);
+        // A fresh head fades in over 15 ms, or less on a window too short for that.
+        moveTo (head, head.step < 0.0 ? head.end - 1.0 : head.start, true, head.active ? head.fade : std::min (startFade, head.fade));
     }
 
     // Crossfades from where the head is (or silence) to `to`, or to silence.
