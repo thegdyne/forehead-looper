@@ -177,8 +177,8 @@
   /* The library's input strip is narrower than this page's input meter, which carries the threshold. */
   .in-plugin .input-strip #inputMeter { width: 130px; }
   .in-plugin .input-strip .output-strip { margin-left: 10px; font-size: 10px; color: var(--cream-dim); }
-  /* B3 does nothing on REV: Sync is DLY's, Direction is SLIP's. */
-  .pill-ctrl.idle { opacity: 0.35; pointer-events: none; }
+  /* B3 is Sync on DLY and Direction on SLIP; REV has none, so it isn't shown. */
+  .pill-ctrl.idle { visibility: hidden; }
   .fx-head { display: flex; align-items: center; gap: 8px; }
   .deck .pane:last-child { justify-content: space-between; }
 </style>
@@ -346,6 +346,19 @@
 </div>
 
 <script>
+// A script error is shown on the panel, so it can be reported: in the plugin there is no console.
+const showPageError = message => {
+  let el = document.getElementById("pageError");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "pageError";
+    el.style.cssText = "position:fixed;left:8px;bottom:8px;max-width:90%;z-index:99;padding:4px 8px;background:#2a0d08;color:#ff8a6a;font:11px ui-monospace,monospace;border:1px solid #ff5a3c;border-radius:4px;white-space:pre-wrap;";
+    document.body.appendChild(el);
+  }
+  el.textContent = ("Page error: " + message + "\n" + el.textContent).slice(0, 600);
+};
+window.addEventListener("error", e => showPageError(`${e.message} (line ${e.lineno})`));
+window.addEventListener("unhandledrejection", e => showPageError(String(e.reason)));
 document.addEventListener("DOMContentLoaded", () => {
   const plugin = window.plugin;   // undefined in a browser
   document.body.classList.toggle("in-plugin", !!plugin);
@@ -1218,7 +1231,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   const PRE_MODE_ORDER = ["rev", "dly", "slip"];
 
-  let typeRow = null;
+  let typeRow = null, b3El = null;
   function showPreMode() {
     const m = PRE_MODES[preMode];
     PRE_MODE_ORDER.forEach(k => PRE_MODES[k].btn.classList.toggle("active", k === preMode));
@@ -1228,7 +1241,7 @@ document.addEventListener("DOMContentLoaded", () => {
     typeLabelTitle.textContent = m.type;
     if (typeRow) typeRow.setLabels(m.specs.rev_type.labels);
     document.getElementById("bpmBox").style.opacity = preMode === "slip" ? "0.35" : "";
-    revBtnRow.querySelector('[data-param="rev_route"]')?.classList.toggle("idle", preMode === "rev");
+    if (b3El) b3El.classList.toggle("idle", preMode === "rev");
     updateModeReadout();
   }
 
@@ -1510,7 +1523,9 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
   ["b2","b3"].forEach(s => makeBtn(s, revBtnRow));   // Wet On isn't on the panel: Wet Mix does it
-  revBtnRow.querySelector('[data-param="rev_route"]').classList.toggle("idle", preMode === "rev");
+  // B3 is Sync on DLY and Direction on SLIP. The plugin retags it per mode, so keep the element.
+  b3El = revBtnRow.querySelector('[data-param="rev_route"]');
+  b3El.classList.toggle("idle", preMode === "rev");
   ["bt1","bt2","bt3","bt4"].forEach(s => makeBtn(s, loopBtnRowTop));
   ["bb1","bb2","bb3","bb4"].forEach(s => makeBtn(s, loopBtnRowBot));
 
@@ -1839,15 +1854,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // The real loop and input, from the plugin (Capsule.h, live).
     const hitMeter = Lab.meter(document.getElementById("inputMeter"), 2, document.getElementById("clipLight"));
-    const outMeter = Lab.output({ width: 90 });
-    document.querySelector(".input-strip").appendChild(outMeter.el);
+    let outMeter = null;
+    try {
+      outMeter = Lab.output({ width: 90 });
+      document.querySelector(".input-strip").appendChild(outMeter.el);
+    } catch (e) {
+      showPageError("output meter: " + e.message);
+    }
     const recLabel = document.querySelector('[data-param="rec_toggle"] .pill-btn span:last-child');
     recLabel.parentElement.title = "Record a loop, then set its length; after that, overdub on and off";
     const marks = [2, 3, 4].map(h => document.querySelector(`[data-param="mark_head_${h}"] .pill-btn`));
     marks.forEach((m, i) => { m.title = `Press just after something you like: H${i + 2} loops what came just before it (Mark length), as soon as the loop is set`; });
     plugin.onLive((live, changed) => {
       if (changed.includes("input")) hitMeter(live.input);
-      if (changed.includes("output")) outMeter.hit(live.output);
+      if (outMeter && live.output && changed.includes("output")) outMeter.hit(live.output);
       loopState = live.state[0];
       document.getElementById("btnAuto").disabled = loopState === 1;   // not during a recording
       lorenzAt = live.lorenz;
