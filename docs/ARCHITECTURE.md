@@ -61,7 +61,7 @@ Looper's Dattorro, `source/library/timelooper/`, run at its own 62,500 ticks a s
 SLIP; all three always run. Rev Pre-Delay at 0 and Rev Hi Cut at 50 % give each type its own gap
 and brightness. The library is copied from open-starter's `source/library`; refresh it from there
 rather than editing it here. One exception for now: `Looper.h`'s window (Position is where it
-starts, Size grows it to the right) and its joins (20 ms equal power, 15 ms fade in) are changed
+starts, Size grows it to the right) and its joins (20 ms, equal power on a smaller window and straight on the whole loop; 15 ms fade in) are changed
 here first and are to go into open-starter's library too. The input is checked (`isSane`, clamped
 to 100) before anything else, and the output goes through a ceiling, untouched up to 0.9. `Looper.h` has the loop (mono, up to 300 s, allocated in
 `prepare`, kept when the rate doesn't change) and its four heads; its opening comment says how

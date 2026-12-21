@@ -15,13 +15,9 @@ Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
 - **A head's window opens to the right:** Position is where it starts, and Size grows it from
   there, as in Sloth No More and Hold Music. Near the loop's end it is squeezed. Before, Size grew
   it at both ends.
-- **Smoother joins:** a head's window goes round with a 20 ms equal-power crossfade, and a head
-  fades in over 15 ms, as in Hold Music.
-- **Safer:** a broken value coming in (as some audio drivers send) is treated as silence, so it can
-  never get into the loop; the output is bent gently above 0.9 so four heads and the effects can't
-  go past 0 dB; and the tail is an hour, not infinite, which some VST3 hosts mishandled.
-- **Smoother joins:** a head's window goes round with a 20 ms equal-power crossfade, and a head
-  fades in over 15 ms, as in Hold Music.
+- **Smoother joins:** a head's window goes round with a 20 ms crossfade (equal power on a smaller
+  window, as in Hold Music; straight on the whole loop, where both sides are the same sound), and a
+  head fades in over 15 ms.
 - **Safer:** a broken value coming in (as some audio drivers send) is treated as silence, so it can
   never get into the loop; the output is bent gently above 0.9 so four heads and the effects can't
   go past 0 dB; and the tail is an hour, not infinite, which some VST3 hosts mishandled.
