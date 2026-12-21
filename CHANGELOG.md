@@ -10,7 +10,9 @@ Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
 - **The effects are a bus.** **In → FX** (CC 50) and each head's FX Send feed them; **Return** (F6,
   was Wet Mix) is how loud they come back. A new copy starts at Return 100 % with every send at
   halfway. REV, DLY and SLIP all hear the same, and none of them turns the dry sound down any more:
-  DLY above 50 % and SLIP used to.
+  DLY above 50 % and SLIP used to. A 1.0 or 1.1 project keeps its old Wet Mix setting as its
+  Return, so its effects come back quieter (DLY at 35 % was full level before, and is now 35 %), and
+  one with no In → FX saved starts it at 64: turn Return or the sends up to taste.
 - **Auto** (CC 96) in place of Rec Mode: press REC and it records when you play. Press REC again to
   set the loop.
 - **Reset** (CC 100) and **Reset Mods** (CC 101) for the effect on screen.

@@ -26,7 +26,9 @@ public:
     struct Settings
     {
         std::size_t mode = rev;
-        // F1 to F6 for each mode, in their parameters' units. F6 is the amount.
+        // F1 to F6 for each mode, in their parameters' units. F6 is the Return. These are a test's
+        // starting point (effects silent, the input sent whole), not the plugin's defaults, which
+        // are in Parameters.h (Return 100 %, sends 64) and come in through Capsule::read.
         std::array<std::array<float, faderCount>, modeCount> faders { {
             { 1.0f, 1.0f, 0.0f, 50.0f, 40.0f, 0.0f },
             { 340.0f, 52.0f, 55.0f, 82.0f, 18.0f, 0.0f },

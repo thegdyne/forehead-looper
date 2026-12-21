@@ -148,7 +148,7 @@ TEST_CASE ("Effects: with Input Send at 0 they don't hear the input", "[capsule]
 
 TEST_CASE ("Effects: the loop records only the input, never the effects", "[capsule][effects][looper]")
 {
-    Rig rig (capsule::Effects::rev);   // REV at full Wet Mix
+    Rig rig (capsule::Effects::rev);   // REV at full Return
     rig.settings.loop.heads[0].loop = true;
     rig.settings.loop.heads[0].volume = 1.0f;
     rig.settings.loop.record = true;
