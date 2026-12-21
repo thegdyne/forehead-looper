@@ -79,8 +79,9 @@ public:
         shownRate.store (rate, std::memory_order_relaxed);
         margin = static_cast<int> (0.04 * rate);
         maxLength = static_cast<int> (maxSeconds * rate);
-        fadeSamples = std::max (1, static_cast<int> (0.008 * rate));
-        startFade = std::max (1, static_cast<int> (0.001 * rate));
+        // Joins as Rumination Lab's Freeze: 20 ms, equal power; a head fades in over 15 ms.
+        fadeSamples = std::max (1, static_cast<int> (0.020 * rate));
+        startFade = std::max (1, static_cast<int> (0.015 * rate));
         dubStep = static_cast<float> (1.0 / (0.005 * rate));
         glide = static_cast<float> (1.0 - std::exp (-1.0 / (0.01 * rate)));
         buffer.assign (static_cast<std::size_t> (maxLength + 2 * margin), 0.0f);
@@ -360,7 +361,14 @@ private:
         if (head.active && head.fadeLeft == 0)
             turn (head);
 
-        const auto in = head.fadeLeft > 0 ? 1.0f - static_cast<float> (head.fadeLeft) / static_cast<float> (head.fadeLength) : 1.0f;
+        // Equal power: the two sides of a join are different sound, so their levels add as powers.
+        float in = 1.0f, away = 0.0f;
+        if (head.fadeLeft > 0)
+        {
+            const auto along = 1.0f - static_cast<float> (head.fadeLeft) / static_cast<float> (head.fadeLength);
+            in = std::sin (along * 0.5f * std::numbers::pi_v<float>);
+            away = std::cos (along * 0.5f * std::numbers::pi_v<float>);
+        }
         float out = 0.0f;
         if (head.active)
         {
@@ -371,7 +379,7 @@ private:
         {
             if (head.leaving)
             {
-                out += read (head.leavingAt) * (1.0f - in);
+                out += read (head.leavingAt) * away;
                 head.leavingAt += head.step;
             }
             --head.fadeLeft;

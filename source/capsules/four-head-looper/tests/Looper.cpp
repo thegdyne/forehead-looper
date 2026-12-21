@@ -84,10 +84,10 @@ TEST_CASE ("Looper: REC records the input, and REC again plays it back round and
     CHECK (biggest (rig.out) == 0.0f);   // Monitor Balance is at Loop, and there is no loop yet
     rig.settings.loop.record = false;
     rig.quiet (9600 * 3);
-    // After the first millisecond's fade, every sample is the one recorded, on every pass, up to
-    // the crossfade at the end.
+    // After the 15 ms fade in, every sample is the one recorded, on every pass, up to the 20 ms
+    // join at the end.
     for (std::size_t pass = 0; pass < 3; ++pass)
-        for (std::size_t i = 100; i < 9600 - 400; i += 7)
+        for (std::size_t i = 800; i < 9600 - 1000; i += 7)
             REQUIRE (juce::exactlyEqual (rig.out[pass * 9600 + i], ramp (static_cast<int> (i))));
 }
 
@@ -269,8 +269,9 @@ TEST_CASE ("Looper: Loop and Trig start the other heads", "[capsule][looper]")
 {
     Rig rig;
     rig.settings.loop.heads[0].loop = false;
+    // 0.4, so two heads together stay under the output ceiling.
     rig.settings.loop.record = true;
-    rig.run (9600, [] (int) { return 0.5f; });
+    rig.run (9600, [] (int) { return 0.4f; });
     rig.settings.loop.record = false;
     rig.quiet (5000);
     CHECK (biggest (rig.out) == 0.0f);
@@ -278,17 +279,17 @@ TEST_CASE ("Looper: Loop and Trig start the other heads", "[capsule][looper]")
     auto& third = rig.settings.loop.heads[2];
     third.trigger = true;
     rig.quiet (4800);
-    CHECK (rig.out[1000] == Catch::Approx (0.5f));
+    CHECK (rig.out[1000] == Catch::Approx (0.4f));
     third.trigger = false;
     rig.quiet (9600);
     CHECK (biggest (rig.out, 6000) == 0.0f);   // once only
 
     rig.settings.loop.heads[1].loop = third.loop = true;
     rig.quiet (30000);
-    CHECK (rig.out[29000] == Catch::Approx (1.0f));
+    CHECK (rig.out[29000] == Catch::Approx (0.8f));
     third.loop = false;   // finishes its pass
     rig.quiet (9600 + 100);
-    CHECK (rig.out.back() == Catch::Approx (0.5f));
+    CHECK (rig.out.back() == Catch::Approx (0.4f));
 }
 
 TEST_CASE ("Looper: Clear, a mis-press, and five minutes", "[capsule][looper]")

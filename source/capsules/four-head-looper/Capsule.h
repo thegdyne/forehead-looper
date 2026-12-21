@@ -1,11 +1,11 @@
 #pragma once
 
 #include "../../library/rumination-lab/sound/Capacitors.h"
+#include "../../library/rumination-lab/sound/Glide.h"
 #include "../../library/rumination-lab/sound/Looper.h"
 #include "../../library/rumination-lab/sound/Lorenz.h"
 #include "Effects.h"
 #include "Parameters.h"
-#include <limits>
 #include <numbers>
 #include <tuple>
 #include <type_traits>
@@ -52,8 +52,9 @@ struct Settings
 class Capsule
 {
 public:
-    // The loop plays on with nothing coming in.
-    static constexpr double tailSeconds = std::numeric_limits<double>::infinity();
+    // The loop plays on with nothing coming in. An hour, not infinity: release builds use fast maths,
+    // where infinity isn't safe to give the VST3 wrapper.
+    static constexpr double tailSeconds = 3600.0;
     // The loop itself isn't saved, so a project mustn't come back recording, or pressing buttons.
     static constexpr std::array notSaved {
         param::recToggle.id, param::clearLoop.id,
@@ -194,7 +195,10 @@ public:
             }
             gain += (gainTo - gain) * glide;
             mix += (settings.mix - mix) * glide;
-            const auto l = left[i] * gain, r = right[i] * gain;
+            // A broken value (NaN, infinity) is silence, and nothing absurd gets in: neither can
+            // reach the loop, where it would stay.
+            const auto sane = [] (float x) { return rumination::isSane (x) ? std::clamp (x, -100.0f, 100.0f) : 0.0f; };
+            const auto l = sane (left[i]) * gain, r = sane (right[i]) * gain;
             peakL = std::max (peakL, std::abs (l));
             peakR = std::max (peakR, std::abs (r));
             const auto mono = 0.5f * (l + r);
@@ -221,8 +225,8 @@ public:
             // DLY and SLIP turn down only what is sent to them: the rest of the input and of a head
             // stays up.
             const auto inputKept = 1.0f - (1.0f - dry) * fromInput;
-            left[i] = inputKept * l * hearInput + dry * sent.left * hearLoop + (loop.left - sent.left) * hearLoop + wet.left;
-            right[i] = inputKept * r * hearInput + dry * sent.right * hearLoop + (loop.right - sent.right) * hearLoop + wet.right;
+            left[i] = ceiling (inputKept * l * hearInput + dry * sent.left * hearLoop + (loop.left - sent.left) * hearLoop + wet.left);
+            right[i] = ceiling (inputKept * r * hearInput + dry * sent.right * hearLoop + (loop.right - sent.right) * hearLoop + wet.right);
             outPeakL = std::max (outPeakL, std::abs (left[i]));
             outPeakR = std::max (outPeakR, std::abs (right[i]));
         }
@@ -470,6 +474,14 @@ private:
 
     // The bursts stir the attractor up.
     double rho() const noexcept { return std::min (48.0, 28.0 + 14.0 * static_cast<double> (capacitors.bursts())); }
+
+    // Untouched up to 0.9, then bent so it never quite reaches 0.99: four heads at full and the
+    // effects on top can add up past 0 dB.
+    static float ceiling (float value) noexcept
+    {
+        const auto size = std::abs (value);
+        return size <= 0.9f ? value : std::copysign (0.9f + 0.09f * std::tanh ((size - 0.9f) / 0.09f), value);
+    }
 
     static float gainOf (const Settings& s) noexcept { return s.inputMuted ? 0.0f : std::pow (10.0f, s.inputDb / 20.0f); }
     static void raise (std::atomic<float>& peak, float value) noexcept
