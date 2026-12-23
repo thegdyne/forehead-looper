@@ -47,16 +47,25 @@ optional `notSaved` list (a record button, triggers) are neither saved nor loade
 
 ## ForeHead Looper
 
-`Capsule::process`: Input (-24 to +24 dB), then the meter's peaks, then the loop, then the
-effects, which hear the input and the loop, then Monitor Balance between the input and the loop
-(both at full level in the middle, each side turning only the other down) with the
-effects added on top. What is recorded is the input plus REV or
-SLIP; DLY is left out, because it hears the loop again as it plays. The sound blocks are
-in `source/library/rumination-lab/sound/`; `Effects.h` joins REV (Time
+`Capsule::process`: Input (-24 to +24 dB), then the input meter's peaks, then the loop, which
+records only the input, then the effects, a bus after the loop: they hear the input (Input Send)
+and each head (its FX Send, after the head's Volume, Pan and Mute), all three alike, and nothing
+from them is recorded. Then Monitor Balance between the input and the loop (both at full level in
+the middle, each side turning only the other down) with the effects' Return added on top, then the
+ceiling and the output meter's peaks. No effect turns the dry sound down. Rev Route, each mode's
+Wet On and Rec Mode are kept as parameters so older projects load, but the sound doesn't use them:
+Input Send, Return and Auto (`rec_auto_on`, `Looper::Auto::start`) replace them. The sound blocks are
+in `source/library/rumination-lab/sound/`; `Effects.h` joins REV (`Reverb.h`: Room, Chamber,
+Hall, Plate, Spring, Shimmer and Space are the Dattorro-based spaces in `Spaces.h`; Pedal is Time
 Looper's Dattorro, `source/library/timelooper/`, run at its own 62,500 ticks a second), DLY and
-SLIP; all three always run. `Looper.h` has the loop (mono, up to 300 s, allocated in
+SLIP; all three always run. Rev Pre-Delay at 0 and Rev Hi Cut at 50 % give each type its own gap
+and brightness. The library is copied from open-starter's `source/library`; refresh it from there
+rather than editing it here. `Looper.h` here differs from open-starter's: Position is where a
+head's window starts and Size grows it to the right; joins are 20 ms, equal power on a smaller
+window and straight on the whole loop, and a head fades in over 15 ms (less on a shorter window). The input is checked (`isSane`, clamped
+to 100) before anything else, and the output goes through a ceiling, untouched up to 0.9. `Looper.h` has the loop (mono, up to 300 s, allocated in
 `prepare`, kept when the rate doesn't change) and its four heads; its opening comment says how
-REC, overdub, Clear, Loop, Trig and Auto (recording that starts, and can end, by the input's level) behave. `Lorenz.h` is the four modulation sources, run in audio
+REC, overdub, Clear, Loop, Trig and Auto (recording that starts, and can end, by the input's level) behave; the plugin uses only Auto's start. `Lorenz.h` is the four modulation sources, run in audio
 time; `Capsule::modulated` and `modulatedEffects` add them to the heads' controls and to F1 to F6
 every 32 samples. `Capacitors.h` is the four capacitors, which shape each head inside
 `Looper::play`. Mark 2 to 4 (`Capsule::followMarks`) set their head's Position, Size, Vol and Loop to

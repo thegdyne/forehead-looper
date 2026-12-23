@@ -174,6 +174,12 @@
   @keyframes waiting { 50% { opacity: 0.45; } }
   [data-param="rec_toggle"].waiting .pill-btn { animation: waiting 1s infinite; }
   .lorenz-speed-box, .cap-mix-box { position: relative; }
+  /* The library's input strip is narrower than this page's input meter, which carries the threshold. */
+  .in-plugin .input-strip #inputMeter { width: 130px; }
+  .in-plugin .input-strip .output-strip { margin-left: 10px; font-size: 10px; color: var(--cream-dim); }
+  /* B3 is Sync on DLY and Direction on SLIP; REV has none, so it isn't shown. */
+  .pill-ctrl.idle { visibility: hidden; }
+  .fx-head { display: flex; align-items: center; gap: 8px; }
   .deck .pane:last-child { justify-content: space-between; }
 </style>
 </head>
@@ -264,8 +270,10 @@
         <div class="pane">
           <div class="section-label">
             <span id="prePaneTitle">Reverb</span>
-            <span style="display:flex;align-items:center;gap:8px;">
-              <button class="mod-reset-btn" id="btnResetRevMod" title="Reset all pre-looper mod attenuverters to 0">Mod Zero</button>
+            <span class="fx-head">
+              <span class="mark-time" id="inputSend" data-param="input_send"><span class="mark-dial"></span>In &#8594; FX <span class="mark-val" data-value></span></span>
+              <button class="mod-reset-btn" id="btnFxReset" data-param="fx_reset" style="position:relative;" title="F1 to F6 and the type of the effect on screen back to where they start">Reset</button>
+              <button class="mod-reset-btn" id="btnResetRevMod" data-param="fx_mod_reset" style="position:relative;" title="F1 to F6's modulation to 0, for the effect on screen">Reset Mods</button>
               <span id="typeReadout" style="color:var(--cyan);font-family:ui-monospace,monospace;">HALL</span>
             </span>
           </div>
@@ -323,7 +331,7 @@
           <div class="section-label">
             <span>Record &amp; Play</span>
             <span style="display:flex;align-items:center;gap:8px;">
-              <button class="mod-reset-btn auto-btn" id="btnAuto" data-param="rec_auto" title="How REC works. Manual: it records when you press it. Auto Start: press it, and it records when you play. Auto Start + Stop: it also sets the loop after 2 seconds of quiet. It can't be changed during a recording">Rec: Manual</button>
+              <button class="mod-reset-btn auto-btn" id="btnAuto" data-param="rec_auto_on" title="Auto: press REC, and it starts recording when the input passes the red line on the meter. Press REC again to set the loop">Auto</button>
               <button class="mod-reset-btn" id="btnClear" data-param="clear_loop" style="position:relative;" title="Empty the loop">Clear</button>
               <span>Stage: <span id="stageBadge" style="color:var(--amber);display:inline-block;min-width:140px;font-variant-numeric:tabular-nums;">LIVE</span></span>
             </span>
@@ -338,11 +346,24 @@
 </div>
 
 <script>
+// A script error is shown on the panel, so it can be reported: in the plugin there is no console.
+const showPageError = message => {
+  let el = document.getElementById("pageError");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "pageError";
+    el.style.cssText = "position:fixed;left:8px;bottom:8px;max-width:90%;z-index:99;padding:4px 8px;background:#2a0d08;color:#ff8a6a;font:11px ui-monospace,monospace;border:1px solid #ff5a3c;border-radius:4px;white-space:pre-wrap;";
+    document.body.appendChild(el);
+  }
+  el.textContent = ("Page error: " + message + "\n" + el.textContent).slice(0, 600);
+};
+window.addEventListener("error", e => showPageError(`${e.message} (line ${e.lineno})`));
+window.addEventListener("unhandledrejection", e => showPageError(String(e.reason)));
 document.addEventListener("DOMContentLoaded", () => {
   const plugin = window.plugin;   // undefined in a browser
   document.body.classList.toggle("in-plugin", !!plugin);
   const HEAD_COLORS = ["#ffb53a", "#8fdc5a", "#ff5a3c", "#f2e8cc"];   // none is the cyan that means modulation
-  const REV_TYPES = ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer"];
+  const REV_TYPES = ["Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer", "Space"];
   const REV_ROUTES = ["Input", "Both", "Loop"];
   const DLY_DIVS = ["1/16", "1/8", "1/8D", "1/4", "1/2"];
   const DLY_DIV_MULT = [0.25, 0.5, 0.75, 1.0, 2.0];
@@ -374,13 +395,13 @@ document.addEventListener("DOMContentLoaded", () => {
     rev_size:     { name: "Size",    type: "float",   min: 0.5, max: 2.0, def: 1.25,  unit: "x" },
     rev_decay:    { name: "Decay",   type: "float",   min: 0.5, max: 2.0, def: 1.0,  unit: "x" },
     rev_predelay: { name: "Pre-Dly", type: "float",   min: 0.0, max: 100, def: 0.0, unit: "ms" },
-    rev_tone:     { name: "Hi Cut",  type: "float",   min: 0.0, max: 1.0, def: 1.0,  unit: "%" },
+    rev_tone:     { name: "Hi Cut",  type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%" },
     rev_shim:     { name: "Shimmer", type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%" },
-    rev_amt:      { name: "Wet Mix", type: "float",   min: 0.0, max: 1.0, def: 0.5, unit: "%" },
+    rev_amt:      { name: "Return",  type: "float",   min: 0.0, max: 1.0, def: 1.0, unit: "%" },
     rev_wet_on:   { name: "WET ON",  type: "bool",    min: 0,   max: 1,   def: 1,    unit: "" },
     rev_freeze:   { name: "FREEZE",  type: "bool",    min: 0,   max: 1,   def: 0,    unit: "" },
-    rev_route:    { name: "ROUTE",   type: "stepped", labels: REV_ROUTES, min: 0, max: 2, def: 1, unit: "" },
-    rev_type:     { name: "Type",    type: "stepped", labels: REV_TYPES,  min: 0, max: 6, def: 3, unit: "" }
+    rev_route:    { name: "—",       type: "stepped", labels: ["—", "—", "—"], min: 0, max: 2, def: 1, unit: "" },
+    rev_type:     { name: "Type",    type: "stepped", labels: REV_TYPES,  min: 0, max: 7, def: 3, unit: "" }
   };
 
   const DLY_SPECS = {
@@ -389,7 +410,7 @@ document.addEventListener("DOMContentLoaded", () => {
     rev_predelay: { name: "Ping-Png", type: "float",   min: 0.0, max: 1.0,  def: 0.55, unit: "%" },
     rev_tone:     { name: "Damping",  type: "float",   min: 0.0, max: 1.0,  def: 0.82, unit: "%" },
     rev_shim:     { name: "Flutter",  type: "float",   min: 0.0, max: 1.0,  def: 0.18, unit: "%" },
-    rev_amt:      { name: "Wet Mix",  type: "float",   min: 0.0, max: 1.0,  def: 0.35, unit: "%" },
+    rev_amt:      { name: "Return",   type: "float",   min: 0.0, max: 1.0,  def: 1.0,  unit: "%" },
     rev_wet_on:   { name: "WET ON",   type: "bool",    min: 0,   max: 1,    def: 1,    unit: "" },
     rev_freeze:   { name: "HOLD",     type: "bool",    min: 0,   max: 1,    def: 0,    unit: "" },
     rev_route:    { name: "SYNC",     type: "stepped", labels: DLY_SYNC_LABELS, min: 0, max: 1, def: 0, unit: "" },
@@ -405,7 +426,7 @@ document.addEventListener("DOMContentLoaded", () => {
     rev_predelay: { name: "Pitch",    type: "float",   min: -12, max: 12,  def: 0,    unit: "st" },
     rev_tone:     { name: "Tone",     type: "float",   min: 0.0, max: 1.0, def: 0.82, unit: "%" },
     rev_shim:     { name: "Harmony",  type: "float",   min: 0.0, max: 1.0, def: 0.7,  unit: "%" },
-    rev_amt:      { name: "Wet Mix",  type: "float",   min: 0.0, max: 1.0, def: 0.4, unit: "%" },
+    rev_amt:      { name: "Return",   type: "float",   min: 0.0, max: 1.0, def: 1.0, unit: "%" },
     rev_wet_on:   { name: "WET ON",   type: "bool",    min: 0,   max: 1,   def: 1,    unit: "" },
     rev_freeze:   { name: "HOLD",     type: "bool",    min: 0,   max: 1,   def: 0,    unit: "" },
     rev_route:    { name: "DIRECTION", type: "stepped", labels: SLIP_DIRS, min: 0, max: 2, def: 0, unit: "" },
@@ -428,9 +449,9 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "rev_size",     name: "Size",    slot: "f1", type: "float",   min: 0.5, max: 2.0, def: 1.25,  unit: "x",  kind: "continuous", cc: 112 },
     { id: "rev_decay",    name: "Decay",   slot: "f2", type: "float",   min: 0.5, max: 2.0, def: 1.0,  unit: "x",  kind: "continuous", cc: 113 },
     { id: "rev_predelay", name: "Pre-Dly", slot: "f3", type: "float",   min: 0.0, max: 100, def: 0.0, unit: "ms", kind: "continuous", cc: 114 },
-    { id: "rev_tone",     name: "Hi Cut",  slot: "f4", type: "float",   min: 0.0, max: 1.0, def: 1.0,  unit: "%",  kind: "continuous", cc: 115 },
+    { id: "rev_tone",     name: "Hi Cut",  slot: "f4", type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%",  kind: "continuous", cc: 115 },
     { id: "rev_shim",     name: "Shimmer", slot: "f5", type: "float",   min: 0.0, max: 1.0, def: 0.5,  unit: "%",  kind: "continuous", cc: 116 },
-    { id: "rev_amt",      name: "Wet Mix", slot: "f6", type: "float",   min: 0.0, max: 1.0, def: 0.5, unit: "%",  kind: "continuous", cc: 90 },
+    { id: "rev_amt",      name: "Return",  slot: "f6", type: "float",   min: 0.0, max: 1.0, def: 1.0, unit: "%",  kind: "continuous", cc: 90 },
 
     // Encoders E1-E4 Head Position: fully left is the loop's start, fully right its end
     { id: "head1_pos",  name: "H1 Pos",  slot: "e1", type: "float", min: 0.0,  max: 1.0,  def: 0.0, unit: "%",   kind: "continuous", cc: 14 },
@@ -461,9 +482,9 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "head4_loop", name: "H4 Loop", slot: "p5", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 23 },
 
     // Pre-Looper Buttons B1-B3 (REV defaults: B1 WET ON = 1, B3 ROUTE = BOTH = 1)
-    { id: "rev_wet_on", name: "WET ON", slot: "b1", type: "bool",    min: 0, max: 1, def: 1, unit: "", kind: "toggle", cc: 77 },
+    { id: "rev_wet_on", name: "WET ON", slot: "b1", type: "bool",    min: 0, max: 1, def: 1, unit: "", kind: "toggle", cc: null },   // not on the panel: Return does it
     { id: "rev_freeze", name: "FREEZE", slot: "b2", type: "bool",    min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 105 },
-    { id: "rev_route",  name: "ROUTE",  slot: "b3", type: "stepped", labels: REV_ROUTES, min: 0, max: 2, def: 1, unit: "", kind: "choice", cc: 102 },
+    { id: "rev_route",  name: "—",      slot: "b3", type: "stepped", labels: ["—", "—", "—"], min: 0, max: 2, def: 1, unit: "", kind: "choice", cc: 102 },   // DLY's Sync, SLIP's Direction
 
     // Transport / Trigger Buttons
     { id: "rec_toggle",  name: "REC",    slot: "bt1", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle",  cc: 103 },
@@ -489,7 +510,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "reset_mods_4", name: "H4 Mods", slot: "rm4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 111 },
 
     // Detented Algorithm / Division Type Selector
-    { id: "rev_type", name: "Type", slot: "det", type: "stepped", labels: REV_TYPES, min: 0, max: 6, def: 3, unit: "", kind: "choice", cc: 106 },
+    { id: "rev_type", name: "Type", slot: "det", type: "stepped", labels: REV_TYPES, min: 0, max: 7, def: 3, unit: "", kind: "choice", cc: 106 },
 
     // Monitor Balance F9: the live input against the loop
     { id: "mix", name: "Monitor Balance", slot: "f9", type: "float", min: 0.0, max: 1.0, def: 0.5, unit: "%", kind: "continuous", cc: 107 },
@@ -497,10 +518,10 @@ document.addEventListener("DOMContentLoaded", () => {
     // Input level (shown in the plugin) and Clear: no CC until one is learned
     { id: "input_level", name: "Input", slot: "in", type: "float", min: -24, max: 24, def: 0, unit: "dB", kind: "continuous", cc: 37 },
     { id: "rec_threshold", name: "Rec Threshold", slot: "thr", type: "float", min: -60, max: 0, def: -36, unit: "dB", kind: "continuous", cc: 39 },
-    { id: "head1_send", name: "H1 FX Send", slot: "fx1", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 67 },
-    { id: "head2_send", name: "H2 FX Send", slot: "fx2", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 68 },
-    { id: "head3_send", name: "H3 FX Send", slot: "fx3", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 69 },
-    { id: "head4_send", name: "H4 FX Send", slot: "fx4", type: "float", min: 0, max: 127, def: 127, unit: "", kind: "continuous", cc: 70 },
+    { id: "head1_send", name: "H1 FX Send", slot: "fx1", type: "float", min: 0, max: 127, def: 64, unit: "", kind: "continuous", cc: 67 },
+    { id: "head2_send", name: "H2 FX Send", slot: "fx2", type: "float", min: 0, max: 127, def: 64, unit: "", kind: "continuous", cc: 68 },
+    { id: "head3_send", name: "H3 FX Send", slot: "fx3", type: "float", min: 0, max: 127, def: 64, unit: "", kind: "continuous", cc: 69 },
+    { id: "head4_send", name: "H4 FX Send", slot: "fx4", type: "float", min: 0, max: 127, def: 64, unit: "", kind: "continuous", cc: 70 },
     { id: "mark_time", name: "Mark Length", slot: "mt", type: "float", min: 0, max: 1, def: 0.54645, unit: "", kind: "continuous", cc: 95 },   // a position: see showMarkTime
     { id: "tempo", name: "Tempo", slot: "bpm", type: "float", min: 40, max: 240, def: 120, unit: "", kind: "continuous", cc: null },   // used when the host has none
     { id: "overdub_fade", name: "Overdub Fade", slot: "odf", type: "float", min: 0, max: 100, def: 0, unit: "%", kind: "continuous", cc: 49 },
@@ -510,7 +531,11 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "head4_mute", name: "H4 Mute", slot: "mu4", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 63 },
     { id: "fine", name: "Fine", slot: "fine", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 99 },
     { id: "input_mute", name: "Input Mute", slot: "inmu", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 48 },
-    { id: "rec_auto", name: "Rec Mode", slot: "auto", type: "stepped", labels: ["Manual", "Auto Start", "Auto Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: 96 },
+    { id: "rec_auto", name: "Rec Mode", slot: "auto", type: "stepped", labels: ["Manual", "Auto Start", "Auto Start + Stop"], min: 0, max: 2, def: 0, unit: "", kind: "choice", cc: null },   // 1.0 and 1.1; Auto now
+    { id: "rec_auto_on", name: "Auto", slot: "autoOn", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "toggle", cc: 96 },
+    { id: "input_send", name: "In FX Send", slot: "fxin", type: "float", min: 0, max: 127, def: 64, unit: "", kind: "continuous", cc: 50 },
+    { id: "fx_reset", name: "FX Reset", slot: "fxr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 100 },
+    { id: "fx_mod_reset", name: "FX Reset Mods", slot: "fxm", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 101 },
     { id: "clear_loop", name: "Clear", slot: "clr", type: "bool", min: 0, max: 1, def: 0, unit: "", kind: "trigger", cc: 97 },
 
     // Capacitors: fire one, or empty them all
@@ -565,6 +590,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (p.type === "stepped") return p.labels[Math.round(v)] || String(v);
     if (p.unit === "x") return v.toFixed(2) + "x";
     if (p.unit === "dB") return (v >= 0 ? "+" : "") + v.toFixed(1) + "dB";
+    if (p.unit === "ms" && p.id === "rev_predelay" && v < 0.5) return "Type";   // the type's own pre-delay
     if (p.unit === "ms") return v.toFixed(v >= 100 ? 0 : 1) + "ms";
     const digits = Lab.fine() ? 1 : 0;
     if (p.unit === "%") return (v * 100).toFixed(digits) + "%";
@@ -813,20 +839,24 @@ document.addEventListener("DOMContentLoaded", () => {
     const totalSmp = Math.max(1, recordedSec * sampleRate);
     const minLen = Math.min(0.5, 256 / totalSmp);
     const len = minLen * Math.pow(1 / minLen, mag);
-    return { len, rev, mag };
+    return { len, rev, mag, minLen };
+  }
+  // As the plugin's Looper: Position is where the window starts, Size grows it to the right, never
+  // past the loop's end.
+  function windowAt(position, size) {
+    const start = Math.min(Math.max(0, Math.min(1, position)), 1 - size.minLen), end = Math.min(1, start + size.len);
+    return { start, end, len: Math.max(0.000001, end - start) };
   }
   function getSizeInfo(h) { return getSizeInfoFromNorm(getModulatedNorm(`head${h+1}_size`)); }
   function getBaseSizeInfo(h) { return getSizeInfoFromNorm(paramMap.get(`head${h+1}_size`).getNormalisedValue()); }
   function getSizeNorm(h) { return getSizeInfo(h).len; }
   function getHeadWindow(h) {
     const posParam = getModulatedParam(`head${h+1}_pos`);
-    const sizeLen = getSizeNorm(h), start = posParam * (1 - sizeLen);
-    return { start, end: Math.min(1, start + sizeLen), len: Math.max(0.000001, sizeLen) };
+    return windowAt(posParam, getSizeInfo(h));
   }
   function getBaseHeadWindow(h) {
     const posParam = paramMap.get(`head${h+1}_pos`).getScaledValue();
-    const sizeLen = getBaseSizeInfo(h).len, start = posParam * (1 - sizeLen);
-    return { start, end: Math.min(1, start + sizeLen), len: Math.max(0.000001, sizeLen) };
+    return windowAt(posParam, getBaseSizeInfo(h));
   }
   function triggerHead(h) {
     if (recordedSec <= 0) return;
@@ -929,7 +959,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const revWetOn = (!isRev ? bankNorms.rev.rev_wet_on : paramMap.get("rev_wet_on").getNormalisedValue()) > 0.5;
       const revFreeze = (!isRev ? bankNorms.rev.rev_freeze : paramMap.get("rev_freeze").getNormalisedValue()) > 0.5;
       const revRoute = !isRev ? Math.round(bankNorms.rev.rev_route * 2) : paramMap.get("rev_route").getScaledValue();
-      const revType = !isRev ? Math.round(bankNorms.rev.rev_type * 6) : paramMap.get("rev_type").getScaledValue();
+      const revType = !isRev ? Math.round(bankNorms.rev.rev_type * 7) : paramMap.get("rev_type").getScaledValue();
 
       // Snapshot DLY parameters from active mode or isolated DLY bank
       const dlyTimeMs = getDelayTimeMs();
@@ -1205,7 +1235,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
   const PRE_MODE_ORDER = ["rev", "dly", "slip"];
 
-  let typeRow = null;
+  let typeRow = null, b3El = null;
   function showPreMode() {
     const m = PRE_MODES[preMode];
     PRE_MODE_ORDER.forEach(k => PRE_MODES[k].btn.classList.toggle("active", k === preMode));
@@ -1215,6 +1245,7 @@ document.addEventListener("DOMContentLoaded", () => {
     typeLabelTitle.textContent = m.type;
     if (typeRow) typeRow.setLabels(m.specs.rev_type.labels);
     document.getElementById("bpmBox").style.opacity = preMode === "slip" ? "0.35" : "";
+    if (b3El) b3El.classList.toggle("idle", preMode === "rev");
     updateModeReadout();
   }
 
@@ -1427,9 +1458,25 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // Reset Buttons
-  document.getElementById("btnResetRevMod").onclick = () => {
-    ["rev_size", "rev_decay", "rev_predelay", "rev_tone", "rev_shim", "rev_amt"].forEach(id => setModAtt(id, 0));
-  };
+  // The effect on screen: its F1 to F6 and type, or their modulation. A button or its CC.
+  const FX_FADERS = ["rev_size", "rev_decay", "rev_predelay", "rev_tone", "rev_shim", "rev_amt"];
+  [["fx_reset", "btnFxReset", () => [...FX_FADERS, "rev_type"].forEach(resetParam)],
+   ["fx_mod_reset", "btnResetRevMod", () => FX_FADERS.forEach(id => setModAtt(id, 0))]].forEach(([id, btnId, run]) => {
+    const st = paramMap.get(id), b = document.getElementById(btnId);
+    b.insertAdjacentHTML("afterbegin", `<span class="cc-badge" style="top:-9px;right:0;">CC ${st.def.cc}</span>`);
+    st.valueChangedEvent.addListener(v => { b.classList.toggle("fired", v > 0.5); if (v > 0.5) run(); });
+    b.onclick = () => { st.setNormalisedValue(1); setTimeout(() => st.setNormalisedValue(0), 140); };
+  });
+
+  // In -> FX: how much of the input the effects hear, beside each head's FX Send.
+  {
+    const el = document.getElementById("inputSend"), st = paramMap.get("input_send"), val = el.querySelector(".mark-val");
+    Lab.plainKnob(el.querySelector(".mark-dial"), st, { size: 18, grab: el, reset: () => resetParam("input_send") });
+    el.title = "How much of the input the effects hear. Each head's FX Send sets how much of it they hear. The loop records only the input; the effects are heard, never recorded. Shift-drag fine, double-click 64";
+    const show = () => { val.textContent = st.getScaledValue().toFixed(Lab.fine() ? 1 : 0); };
+    st.valueChangedEvent.addListener(show);
+    show();
+  }
   const headModResetRow = document.getElementById("headModResetRow");
   const HEAD_RESETS = [
     { key: "knobs", text: "Knobs", tip: "Pos fully left, Size and Vol fully right, Pitch at noon",
@@ -1479,7 +1526,10 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
-  ["b1","b2","b3"].forEach(s => makeBtn(s, revBtnRow));
+  ["b2","b3"].forEach(s => makeBtn(s, revBtnRow));   // Wet On isn't on the panel: Return does it
+  // B3 is Sync on DLY and Direction on SLIP. The plugin retags it per mode, so keep the element.
+  b3El = revBtnRow.querySelector('[data-param="rev_route"]');
+  b3El.classList.toggle("idle", preMode === "rev");
   ["bt1","bt2","bt3","bt4"].forEach(s => makeBtn(s, loopBtnRowTop));
   ["bb1","bb2","bb3","bb4"].forEach(s => makeBtn(s, loopBtnRowBot));
 
@@ -1511,15 +1561,14 @@ document.addEventListener("DOMContentLoaded", () => {
     m.valueChangedEvent.addListener(v => mute.classList.toggle("fired", v > 0.5));
   }
 
-  // Hands-free recording (in the plugin): off, starts by itself, or starts and stops
-  const autoState = paramMap.get("rec_auto"), threshold = paramMap.get("rec_threshold");
+  // Hands-free recording (in the plugin): Auto starts the recording when the input passes the threshold
+  const autoState = paramMap.get("rec_auto_on"), threshold = paramMap.get("rec_threshold");
   {
     const btn = document.getElementById("btnAuto"), wrap = document.getElementById("recThreshold"), line = wrap.querySelector(".threshold");
     const paint = () => {
-      const choice = autoState.getScaledValue();
-      btn.textContent = `Rec: ${autoState.def.labels[choice]}`;
-      btn.classList.toggle("on", choice > 0);
-      wrap.classList.toggle("auto-on", choice > 0);
+      const on = autoState.getNormalisedValue() > 0.5;
+      btn.classList.toggle("on", on);
+      wrap.classList.toggle("auto-on", on);
       // The meter's bars are 6 px in from its edges, -60 to 0 dB as the threshold is.
       line.style.left = `calc(6px + (100% - 12px) * ${threshold.getNormalisedValue()})`;
       line.querySelector("span").textContent = `${threshold.getScaledValue().toFixed(Lab.fine() ? 1 : 0)}dB`;
@@ -1527,7 +1576,7 @@ document.addEventListener("DOMContentLoaded", () => {
     paint();
     autoState.valueChangedEvent.addListener(paint);
     threshold.valueChangedEvent.addListener(paint);
-    btn.onclick = () => autoState.setNormalisedValue(((autoState.getScaledValue() + 1) % 3) / 2);
+    btn.onclick = () => autoState.setNormalisedValue(autoState.getNormalisedValue() > 0.5 ? 0 : 1);
     Lab.slides(line, wrap, threshold, 6);
     line.addEventListener("dblclick", () => resetParam("rec_threshold"));
   }
@@ -1781,7 +1830,8 @@ document.addEventListener("DOMContentLoaded", () => {
       slip: ["slip_time", "slip_feedback", "slip_pitch", "slip_tone", "slip_harmony", "slip_amt", "slip_wet_on", "slip_hold", "slip_direction", "slip_interval"]
     };
     const slotEls = SHARED_SLOT_IDS.map(id => document.querySelector(`[data-param="${id}"]`));
-    const tagSlots = () => slotEls.forEach((el, i) => plugin.tag(MODE_PARAMS[preMode][i], el));
+    // Wet On (B1) has no element now: skip it.
+    const tagSlots = () => slotEls.forEach((el, i) => { if (el) plugin.tag(MODE_PARAMS[preMode][i], el); });
     PRE_MODE_ORDER.forEach(mode => SHARED_SLOT_IDS.forEach((slot, i) => {
       const shown = paramMap.get(slot);
       plugin.link(MODE_PARAMS[mode][i], {
@@ -1809,12 +1859,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // The real loop and input, from the plugin (Capsule.h, live).
     const hitMeter = Lab.meter(document.getElementById("inputMeter"), 2, document.getElementById("clipLight"));
+    let outMeter = null;
+    try {
+      outMeter = Lab.output({ width: 90 });
+      document.querySelector(".input-strip").appendChild(outMeter.el);
+    } catch (e) {
+      showPageError("output meter: " + e.message);
+    }
     const recLabel = document.querySelector('[data-param="rec_toggle"] .pill-btn span:last-child');
     recLabel.parentElement.title = "Record a loop, then set its length; after that, overdub on and off";
     const marks = [2, 3, 4].map(h => document.querySelector(`[data-param="mark_head_${h}"] .pill-btn`));
     marks.forEach((m, i) => { m.title = `Press just after something you like: H${i + 2} loops what came just before it (Mark length), as soon as the loop is set`; });
     plugin.onLive((live, changed) => {
       if (changed.includes("input")) hitMeter(live.input);
+      if (outMeter && live.output && changed.includes("output")) outMeter.hit(live.output);
       loopState = live.state[0];
       document.getElementById("btnAuto").disabled = loopState === 1;   // not during a recording
       lorenzAt = live.lorenz;

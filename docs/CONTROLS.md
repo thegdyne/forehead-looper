@@ -15,21 +15,21 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | Rev Size | `rev_size` | Knob | 0.5 to 2 x | 1.3 x |
 | Rev Decay | `rev_decay` | Knob | 0.5 to 2 x | 1 x |
 | Rev Pre-Delay | `rev_predelay` | Knob | 0 to 100 ms | 0 ms |
-| Rev Hi Cut | `rev_tone` | Knob | 0 to 100 % | 100 % |
+| Rev Hi Cut | `rev_tone` | Knob | 0 to 100 % | 50 % |
 | Rev Shimmer | `rev_shim` | Knob | 0 to 100 % | 50 % |
-| Rev Wet Mix | `rev_amt` | Knob | 0 to 100 % | 50 % |
+| Rev Return | `rev_amt` | Knob | 0 to 100 % | 100 % |
 | Dly Time | `dly_time` | Knob | 20 to 1500 ms | 340 ms |
 | Dly Feedback | `dly_feedback` | Knob | 0 to 95 % | 52 % |
 | Dly Ping-Pong | `dly_pingpong` | Knob | 0 to 100 % | 55 % |
 | Dly Damping | `dly_damping` | Knob | 0 to 100 % | 82 % |
 | Dly Flutter | `dly_flutter` | Knob | 0 to 100 % | 18 % |
-| Dly Wet Mix | `dly_amt` | Knob | 0 to 100 % | 35 % |
+| Dly Return | `dly_amt` | Knob | 0 to 100 % | 100 % |
 | Slip Time | `slip_time` | Knob | 3 to 500 ms | 120 ms |
 | Slip Feedback | `slip_feedback` | Knob | 0 to 95 % | 20 % |
 | Slip Pitch | `slip_pitch` | Knob | -12 to 12 st | 0 st |
 | Slip Tone | `slip_tone` | Knob | 0 to 100 % | 82 % |
 | Slip Harmony | `slip_harmony` | Knob | 0 to 100 % | 70 % |
-| Slip Wet Mix | `slip_amt` | Knob | 0 to 100 % | 40 % |
+| Slip Return | `slip_amt` | Knob | 0 to 100 % | 100 % |
 | H1 Pos | `head1_pos` | Knob | 0 to 100 % | 0 % |
 | H2 Pos | `head2_pos` | Knob | 0 to 100 % | 0 % |
 | H3 Pos | `head3_pos` | Knob | 0 to 100 % | 0 % |
@@ -77,15 +77,16 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H4 Pan Mod | `mod_head4_pan` | Knob | -100 to 100 % | 0 % |
 | Input | `input_level` | Knob | -24 to 24 dB | 0 dB |
 | Rec Threshold | `rec_threshold` | Knob | -60 to 0 dB | -36 dB |
-| H1 FX Send | `head1_send` | Knob | 0 to 127 | 127 |
-| H2 FX Send | `head2_send` | Knob | 0 to 127 | 127 |
-| H3 FX Send | `head3_send` | Knob | 0 to 127 | 127 |
-| H4 FX Send | `head4_send` | Knob | 0 to 127 | 127 |
+| H1 FX Send | `head1_send` | Knob | 0 to 127 | 64 |
+| H2 FX Send | `head2_send` | Knob | 0 to 127 | 64 |
+| H3 FX Send | `head3_send` | Knob | 0 to 127 | 64 |
+| H4 FX Send | `head4_send` | Knob | 0 to 127 | 64 |
 | Mark Length | `mark_time` | Knob | 10 to 5000 ms | 1500 ms |
 | Tempo | `tempo` | Knob | 40 to 240 | 120 |
 | Overdub Fade | `overdub_fade` | Knob | 0 to 100 % | 0 % |
+| In FX Send | `input_send` | Knob | 0 to 127 | 64 |
 | Rev Route | `rev_route` | Steps | Input, Both, Loop | Both |
-| Rev Type | `rev_type` | Steps | Pedal, Room, Chamber, Hall, Plate, Spring, Shimmer | Hall |
+| Rev Type | `rev_type` | Steps | Pedal, Room, Chamber, Hall, Plate, Spring, Shimmer, Space | Hall |
 | Dly Sync | `dly_sync` | Steps | Free, Sync | Free |
 | Dly Division | `dly_div` | Steps | 1/16, 1/8, 1/8D, 1/4, 1/2 | 1/8 |
 | Slip Direction | `slip_direction` | Steps | Forward, Both, Reverse | Forward |
@@ -130,3 +131,6 @@ How the signal path works: [ARCHITECTURE.md](ARCHITECTURE.md). Default MIDI CCs:
 | H4 Mute | `head4_mute` | Switch | Off, On | Off |
 | Fine | `fine` | Switch | Off, On | Off |
 | Input Mute | `input_mute` | Switch | Off, On | Off |
+| Auto | `rec_auto_on` | Switch | Off, On | Off |
+| FX Reset Knobs | `fx_reset` | Switch | Off, On | Off |
+| FX Reset Mods | `fx_mod_reset` | Switch | Off, On | Off |

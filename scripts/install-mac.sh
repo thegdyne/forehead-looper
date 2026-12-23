@@ -13,7 +13,7 @@
 set -euo pipefail
 
 main() {
-    local name="ForeHead Looper" version="${1:-1.1.0}" dest="$HOME/Library/Audio/Plug-Ins" au vst3
+    local name="ForeHead Looper" version="${1:-1.2.0}" dest="$HOME/Library/Audio/Plug-Ins" au vst3
     # GitHub Releases turns the spaces in an asset's name into dots.
     local url="https://github.com/thegdyne/forehead-looper/releases/download/v${version}/${name// /.}-${version}-macOS.zip"
     [[ "$(uname -s)" == "Darwin" ]] || { echo "This installs the Mac version only" >&2; exit 1; }

@@ -14,7 +14,7 @@ constexpr double rate = 48000.0;
 
 struct Rig
 {
-    capsule::Capsule capsule;
+    capsule::Capsule capsule { 1u };   // a fixed seed: the same Lorenz every run
     capsule::Settings settings;
     std::vector<float> out;
 
@@ -84,10 +84,10 @@ TEST_CASE ("Looper: REC records the input, and REC again plays it back round and
     CHECK (biggest (rig.out) == 0.0f);   // Monitor Balance is at Loop, and there is no loop yet
     rig.settings.loop.record = false;
     rig.quiet (9600 * 3);
-    // After the first millisecond's fade, every sample is the one recorded, on every pass, up to
-    // the crossfade at the end.
+    // After the 15 ms fade in, every sample is the one recorded, on every pass, up to the 20 ms
+    // join at the end.
     for (std::size_t pass = 0; pass < 3; ++pass)
-        for (std::size_t i = 100; i < 9600 - 400; i += 7)
+        for (std::size_t i = 800; i < 9600 - 1000; i += 7)
             REQUIRE (juce::exactlyEqual (rig.out[pass * 9600 + i], ramp (static_cast<int> (i))));
 }
 
@@ -214,11 +214,11 @@ TEST_CASE ("Looper: pitch, reverse and size", "[capsule][looper]")
         rig.quiet (10000);
         CHECK (rig.out[5000] == Catch::Approx (ramp (48000 - 1 - 5000)).margin (1e-5));
     }
-    SECTION ("a smaller size goes round a shorter window, where Position puts it, on any head")
+    SECTION ("a smaller size goes round a shorter window, starting where Position puts it, on any head")
     {
         // 256 * (48000 / 256) ^ 0.5
         const auto window = 256.0 * std::sqrt (48000.0 / 256.0);
-        const auto start = static_cast<int> (0.1 * (48000.0 - window));
+        const auto start = static_cast<int> (0.1 * 48000.0);
         head.loop = false;
         auto& second = rig.settings.loop.heads[1];
         second.loop = true;
@@ -229,8 +229,38 @@ TEST_CASE ("Looper: pitch, reverse and size", "[capsule][looper]")
         for (std::size_t i = 1000; i < rig.out.size(); ++i)
         {
             REQUIRE (rig.out[i] >= ramp (start - 400));
-            REQUIRE (rig.out[i] <= ramp (start + static_cast<int> (window) + 1));
+            // Its joins are equal power, so where both sides are near the same, up to root 2 more.
+            REQUIRE (rig.out[i] <= std::numbers::sqrt2_v<float> * ramp (start + static_cast<int> (window) + 1));
         }
+    }
+    SECTION ("near the end, a bigger size squeezes against the loop's end and the start stays put")
+    {
+        head.loop = false;
+        auto& second = rig.settings.loop.heads[1];
+        second.loop = true;
+        second.size = 1.0f - 1.0e-3f;   // nearly the whole loop
+        second.position = 0.9f;
+        rig.settings.loop.record = false;
+        rig.quiet (40000);
+        for (std::size_t i = 1000; i < rig.out.size(); ++i)
+            REQUIRE (rig.out[i] >= ramp (43200 - 400));
+    }
+    SECTION ("Size full with Position moved on is a smaller window, with an equal-power join")
+    {
+        head.loop = false;
+        auto& second = rig.settings.loop.heads[1];
+        second.loop = true;
+        second.size = 1.0f;
+        second.position = 0.5f;
+        rig.settings.loop.record = false;
+        rig.quiet (40000);
+        for (std::size_t i = 1000; i < rig.out.size(); ++i)
+            REQUIRE (rig.out[i] >= ramp (24000 - 1000));
+        // The join from the end (0.48) back to the middle (0.24): straight, it would stay between
+        // them; equal power rises above both half way through.
+        const auto highest = *std::ranges::max_element (rig.out.begin() + 1000, rig.out.end());
+        CHECK (highest > ramp (48000));
+        CHECK (highest <= std::numbers::sqrt2_v<float> * ramp (48000));
     }
     SECTION ("sizes, positions and pitches swept while playing stay in bounds")
     {
@@ -257,8 +287,9 @@ TEST_CASE ("Looper: Loop and Trig start the other heads", "[capsule][looper]")
 {
     Rig rig;
     rig.settings.loop.heads[0].loop = false;
+    // 0.4, so two heads together stay under the output ceiling.
     rig.settings.loop.record = true;
-    rig.run (9600, [] (int) { return 0.5f; });
+    rig.run (9600, [] (int) { return 0.4f; });
     rig.settings.loop.record = false;
     rig.quiet (5000);
     CHECK (biggest (rig.out) == 0.0f);
@@ -266,17 +297,17 @@ TEST_CASE ("Looper: Loop and Trig start the other heads", "[capsule][looper]")
     auto& third = rig.settings.loop.heads[2];
     third.trigger = true;
     rig.quiet (4800);
-    CHECK (rig.out[1000] == Catch::Approx (0.5f));
+    CHECK (rig.out[1000] == Catch::Approx (0.4f));
     third.trigger = false;
     rig.quiet (9600);
     CHECK (biggest (rig.out, 6000) == 0.0f);   // once only
 
     rig.settings.loop.heads[1].loop = third.loop = true;
     rig.quiet (30000);
-    CHECK (rig.out[29000] == Catch::Approx (1.0f));
+    CHECK (rig.out[29000] == Catch::Approx (0.8f));
     third.loop = false;   // finishes its pass
     rig.quiet (9600 + 100);
-    CHECK (rig.out.back() == Catch::Approx (0.5f));
+    CHECK (rig.out.back() == Catch::Approx (0.4f));
 }
 
 TEST_CASE ("Looper: Clear, a mis-press, and five minutes", "[capsule][looper]")
@@ -408,7 +439,9 @@ TEST_CASE ("Looper: Auto waits for the threshold, and keeps the moment before it
     rig.quiet (960);
     CHECK (rig.live()["state"][0] == 2.0f);
     CHECK (rig.live()["length"][0] == Catch::Approx (160480.0 / rate).margin (0.001));
-    // 10 ms of what came before, then the note.
+    // 10 ms of what came before, then the note: on the next pass, past the first one's fade in.
+    rig.quiet (160480 - 960);
+    rig.quiet (960);
     CHECK (rig.out[400] == Catch::Approx (0.05f));
     CHECK (rig.out[560] == Catch::Approx (0.5f));
     // REC off while it waits: nothing is recorded.
@@ -452,8 +485,8 @@ TEST_CASE ("Looper: Mark sets its head to loop the moment before it, once there 
     head.loop = true;
     rig.quiet (100);
     CHECK (rig.live()["heads"][1] * 192000.0f == Catch::Approx (72200.0f).margin (100.0));
-    rig.quiet (71000);
-    CHECK (rig.live()["heads"][1] * 192000.0f == Catch::Approx (143200.0f).margin (100.0));
+    rig.quiet (70000);   // short of the 20 ms join before the end
+    CHECK (rig.live()["heads"][1] * 192000.0f == Catch::Approx (142200.0f).margin (100.0));
 
     rig.settings.loop.clear = true;
     rig.quiet (100);
@@ -506,7 +539,7 @@ TEST_CASE ("Looper: in the plugin, with the input from the host and REC from a M
         if (dynamic_cast<juce::RangedAudioParameter*> (p)->getParameterID() == "rev_amt")
             p->setValueNotifyingHost (0.0f);
     plugin.prepareToPlay (rate, 480);
-    CHECK (plugin.getTailLengthSeconds() > 1.0e9);
+    CHECK (plugin.getTailLengthSeconds() == 3600.0);   // an hour: infinity isn't safe in a VST3 with fast maths
     juce::AudioBuffer<float> audio (2, 480);
     const auto block = [&] (float level, int press) {
         for (int c = 0; c < 2; ++c)

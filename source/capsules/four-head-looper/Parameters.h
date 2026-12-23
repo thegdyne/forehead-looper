@@ -10,21 +10,21 @@ namespace capsule::param
 inline constexpr params::FloatParameter revSize { "rev_size", "Rev Size", 0.5f, 2.0f, 1.25f, 1.0f, "x", 1 };
 inline constexpr params::FloatParameter revDecay { "rev_decay", "Rev Decay", 0.5f, 2.0f, 1.0f, 1.0f, "x", 1 };
 inline constexpr params::FloatParameter revPredelay { "rev_predelay", "Rev Pre-Delay", 0.0f, 100.0f, 0.0f, 1.0f, "ms", 1 };
-inline constexpr params::FloatParameter revTone { "rev_tone", "Rev Hi Cut", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter revTone { "rev_tone", "Rev Hi Cut", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter revShim { "rev_shim", "Rev Shimmer", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter revAmt { "rev_amt", "Rev Wet Mix", 0.0f, 100.0f, 50.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter revAmt { "rev_amt", "Rev Return", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyTime { "dly_time", "Dly Time", 20.0f, 1500.0f, 340.0f, 1.0f, "ms", 1 };
 inline constexpr params::FloatParameter dlyFeedback { "dly_feedback", "Dly Feedback", 0.0f, 95.0f, 52.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyPingpong { "dly_pingpong", "Dly Ping-Pong", 0.0f, 100.0f, 55.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyDamping { "dly_damping", "Dly Damping", 0.0f, 100.0f, 82.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter dlyFlutter { "dly_flutter", "Dly Flutter", 0.0f, 100.0f, 18.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter dlyAmt { "dly_amt", "Dly Wet Mix", 0.0f, 100.0f, 35.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter dlyAmt { "dly_amt", "Dly Return", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter slipTime { "slip_time", "Slip Time", 3.0f, 500.0f, 120.0f, 1.0f, "ms", 1 };
 inline constexpr params::FloatParameter slipFeedback { "slip_feedback", "Slip Feedback", 0.0f, 95.0f, 20.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter slipPitch { "slip_pitch", "Slip Pitch", -12.0f, 12.0f, 0.0f, 1.0f, "st", 1 };
 inline constexpr params::FloatParameter slipTone { "slip_tone", "Slip Tone", 0.0f, 100.0f, 82.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter slipHarmony { "slip_harmony", "Slip Harmony", 0.0f, 100.0f, 70.0f, 1.0f, "%", 1 };
-inline constexpr params::FloatParameter slipAmt { "slip_amt", "Slip Wet Mix", 0.0f, 100.0f, 40.0f, 1.0f, "%", 1 };
+inline constexpr params::FloatParameter slipAmt { "slip_amt", "Slip Return", 0.0f, 100.0f, 100.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head1Pos { "head1_pos", "H1 Pos", 0.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head2Pos { "head2_pos", "H2 Pos", 0.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter head3Pos { "head3_pos", "H3 Pos", 0.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
@@ -72,16 +72,20 @@ inline constexpr params::FloatParameter modHead3Pan { "mod_head3_pan", "H3 Pan M
 inline constexpr params::FloatParameter modHead4Pan { "mod_head4_pan", "H4 Pan Mod", -100.0f, 100.0f, 0.0f, 1.0f, "%", 1 };
 inline constexpr params::FloatParameter inputLevel { "input_level", "Input", -24.0f, 24.0f, 0.0f, 1.0f, "dB", 1 };
 inline constexpr params::FloatParameter recThreshold { "rec_threshold", "Rec Threshold", -60.0f, 0.0f, -36.0f, 1.0f, "dB", 1 };
-inline constexpr params::FloatParameter head1Send { "head1_send", "H1 FX Send", 0.0f, 127.0f, 127.0f, 1.0f, "", 1 };
-inline constexpr params::FloatParameter head2Send { "head2_send", "H2 FX Send", 0.0f, 127.0f, 127.0f, 1.0f, "", 1 };
-inline constexpr params::FloatParameter head3Send { "head3_send", "H3 FX Send", 0.0f, 127.0f, 127.0f, 1.0f, "", 1 };
-inline constexpr params::FloatParameter head4Send { "head4_send", "H4 FX Send", 0.0f, 127.0f, 127.0f, 1.0f, "", 1 };
+inline constexpr params::FloatParameter head1Send { "head1_send", "H1 FX Send", 0.0f, 127.0f, 64.0f, 1.0f, "", 1 };
+inline constexpr params::FloatParameter head2Send { "head2_send", "H2 FX Send", 0.0f, 127.0f, 64.0f, 1.0f, "", 1 };
+inline constexpr params::FloatParameter head3Send { "head3_send", "H3 FX Send", 0.0f, 127.0f, 64.0f, 1.0f, "", 1 };
+inline constexpr params::FloatParameter head4Send { "head4_send", "H4 FX Send", 0.0f, 127.0f, 64.0f, 1.0f, "", 1 };
 inline constexpr params::FloatParameter markTime { "mark_time", "Mark Length", 10.0f, 5000.0f, 1500.0f, 0.5f, "ms", 1 };
 inline constexpr params::FloatParameter tempo { "tempo", "Tempo", 40.0f, 240.0f, 120.0f, 1.0f, "", 1 };   // when the host has none
 inline constexpr params::FloatParameter overdubFade { "overdub_fade", "Overdub Fade", 0.0f, 100.0f, 0.0f, 1.0f, "%", 2 };   // added in 1.1: see fine
+// How much of the input goes to the effects, beside the heads' FX Sends. Added in 1.2.
+inline constexpr params::FloatParameter inputSend { "input_send", "In FX Send", 0.0f, 127.0f, 64.0f, 1.0f, "", 3 };
 
+// Rev Route, Wet On (each mode) and Rec Mode are no longer on the page and the sound doesn't use
+// them; they stay so that projects saved with 1.0 and 1.1 still load. Input Send and Auto replace them.
 inline constexpr params::SteppedParameter revRoute { "rev_route", "Rev Route", { "Input", "Both", "Loop" }, 3, 1, 1 };
-inline constexpr params::SteppedParameter revType { "rev_type", "Rev Type", { "Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer" }, 7, 3, 1 };
+inline constexpr params::SteppedParameter revType { "rev_type", "Rev Type", { "Pedal", "Room", "Chamber", "Hall", "Plate", "Spring", "Shimmer", "Space" }, 8, 3, 1 };
 inline constexpr params::SteppedParameter dlySync { "dly_sync", "Dly Sync", { "Free", "Sync" }, 2, 0, 1 };
 inline constexpr params::SteppedParameter dlyDiv { "dly_div", "Dly Division", { "1/16", "1/8", "1/8D", "1/4", "1/2" }, 5, 1, 1 };
 inline constexpr params::SteppedParameter slipDirection { "slip_direction", "Slip Direction", { "Forward", "Both", "Reverse" }, 3, 0, 1 };
@@ -129,6 +133,10 @@ inline constexpr params::BoolParameter head4Mute { "head4_mute", "H4 Mute", fals
 // the older parameters in their places in an AU.
 inline constexpr params::BoolParameter fine { "fine", "Fine", false, 2 };
 inline constexpr params::BoolParameter inputMute { "input_mute", "Input Mute", false, 2 };
+// Added in 1.2. Auto: REC waits for the input to pass Rec Threshold, then records.
+inline constexpr params::BoolParameter recAutoOn { "rec_auto_on", "Auto", false, 3 };
+inline constexpr params::BoolParameter fxReset { "fx_reset", "FX Reset Knobs", false, 3 };
+inline constexpr params::BoolParameter fxModReset { "fx_mod_reset", "FX Reset Mods", false, 3 };
 
 // Host parameter order: floats, then stepped, then bools.
 inline constexpr std::array floats {
@@ -144,7 +152,7 @@ inline constexpr std::array floats {
     &modHead4Pitch, &modHead1Vol, &modHead2Vol, &modHead3Vol, &modHead4Vol, &modHead1Pan,
     &modHead2Pan, &modHead3Pan, &modHead4Pan, &inputLevel, &recThreshold,
     &head1Send, &head2Send, &head3Send, &head4Send, &markTime, &tempo,
-    &overdubFade,
+    &overdubFade, &inputSend,
 };
 inline constexpr std::array stepped {
     &revRoute, &revType, &dlySync, &dlyDiv, &slipDirection, &slipInterval,
@@ -157,6 +165,6 @@ inline constexpr std::array bools {
     &resetKnobs1, &resetKnobs2, &resetKnobs3, &resetKnobs4, &resetMods1, &resetMods2,
     &resetMods3, &resetMods4, &clearLoop, &capTrig1, &capTrig2,
     &capTrig3, &capTrig4, &capReset, &head1Mute, &head2Mute, &head3Mute,
-    &head4Mute, &fine, &inputMute,
+    &head4Mute, &fine, &inputMute, &recAutoOn, &fxReset, &fxModReset,
 };
 }
