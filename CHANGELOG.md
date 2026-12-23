@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0 (not released yet)
+## 1.2.0
 
 Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
 
@@ -27,6 +27,7 @@ Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
   go past 0 dB; and the tail is an hour, not infinite, which some VST3 hosts mishandled.
 - **Each copy has its own Lorenz:** two ForeHeads in a project start at different places on the
   attractor, so their modulation doesn't move together.
+- **Linux app:** it starts at 48000 Hz and 512 samples. It used to start at 8000 and 16, which sounded dull and could stop with an error.
 - **Output meter** beside the input meter.
 - **Fewer switches:** Wet On is gone (Return at 0 does it, and CC 77 is free), and so is Rev Route
   (In → FX does it). CC 102 is still Sync on DLY and Direction on SLIP, and does nothing on REV.

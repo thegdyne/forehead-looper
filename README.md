@@ -21,8 +21,10 @@ you download the zip with a browser instead, macOS will block it until you clear
 
 ### Windows 10 or 11, 64-bit
 
+Windows is still on 1.1.0, so some of the controls below differ.
+
 1. Download the Windows zip from the
-   [latest release](https://github.com/thegdyne/forehead-looper/releases/latest). Right-click it,
+   [1.1.0 release](https://github.com/thegdyne/forehead-looper/releases/tag/v1.1.0). Right-click it,
    Properties, tick Unblock, then extract it.
 2. Copy `ForeHead Looper.vst3` into `C:\Program Files\Common Files\VST3` and rescan in your DAW, or
    run `ForeHead Looper.exe` on its own.
@@ -35,9 +37,9 @@ WebView2, which Windows 11 includes.
 From the [latest release](https://github.com/thegdyne/forehead-looper/releases/latest):
 
 - **Ubuntu and Mint:** install the `.deb`, which has the standalone app and the VST3:
-  `sudo apt install ./forehead-looper_1.1.0-2_amd64.deb`
+  `sudo apt install ./forehead-looper_1.2.0_amd64.deb`
 - **Other systems:** unpack the VST3 into `~/.vst3`:
-  `mkdir -p ~/.vst3 && tar -xzf forehead-looper-1.1.0-vst3-linux.tar.gz -C ~/.vst3`.
+  `mkdir -p ~/.vst3 && tar -xzf forehead-looper-1.2.0-vst3-linux.tar.gz -C ~/.vst3`.
   The window needs WebKitGTK 4.1 (`webkit2gtk4.1` on Fedora).
 
 ## Start
