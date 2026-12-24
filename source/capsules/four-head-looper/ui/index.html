@@ -69,6 +69,11 @@
     background: var(--amber); margin-left: 4px;
   }
   .hud-burst.on { display: inline-block; }
+  /* What changes many times a second sits in a box of a fixed size, so a new number can't make the browser measure the whole
+     page again. On Linux each one did, at 80 ms a time. */
+  .lorenz-meters { width: 418px; height: 29px; contain: strict; }
+  .own-box { position: relative; display: inline-block; flex: none; }
+  .own-box > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden; contain: strict; }
   /* Side-by-Side Modulation Strip: Lorenz + Capacitor Bank */
   .mod-strip-grid {
     display: grid; grid-template-columns: 660px 410px; justify-content: space-between; height: 140px; flex-shrink: 0;
@@ -226,7 +231,7 @@
       <div class="oled-bezel">
         <div class="oled-screen">
           <canvas id="waveCanvas" width="1068" height="144"></canvas>
-          <div class="oled-hud" id="oledHud"></div>
+          <div class="own-box" style="display:block;width:1072px;height:40px;"><div class="oled-hud" id="oledHud"></div></div>
         </div>
       </div>
 
@@ -239,7 +244,7 @@
           <div class="lorenz-meta">
             <div class="lorenz-top">
               <span class="lorenz-title">Lorenz Butterfly — 4 Quadrature Sources</span>
-              <span class="rho-pill" id="rhoReadout" title="Dynamic Rayleigh number perturbed by capacitor bursts">ρ 28.0</span>
+              <span class="own-box" style="width:43px;height:14px;"><span class="rho-pill" id="rhoReadout" title="Dynamic Rayleigh number perturbed by capacitor bursts">ρ 28.0</span></span>
               <div class="lorenz-speed-box" data-param="lorenz_speed">
                 <span style="font-size:8.5px;color:var(--cream-dim);font-family:ui-monospace,monospace;">SPEED</span>
                 <input type="range" id="lorenzSpeed" min="0" max="1" step="any" value="0.562">
@@ -333,7 +338,7 @@
             <span style="display:flex;align-items:center;gap:8px;">
               <button class="mod-reset-btn auto-btn" id="btnAuto" data-param="rec_auto_on" title="Auto: press REC, and it starts recording when the input passes the red line on the meter. Press REC again to set the loop">Auto</button>
               <button class="mod-reset-btn" id="btnClear" data-param="clear_loop" style="position:relative;" title="Empty the loop">Clear</button>
-              <span>Stage: <span id="stageBadge" style="color:var(--amber);display:inline-block;min-width:140px;font-variant-numeric:tabular-nums;">LIVE</span></span>
+              <span>Stage: <span class="own-box" style="width:140px;height:14px;vertical-align:text-bottom;"><span id="stageBadge" style="color:var(--amber);line-height:14px;font-variant-numeric:tabular-nums;">LIVE</span></span></span>
             </span>
           </div>
           <div class="btn-row" id="loopBtnRowTop"></div>
@@ -1617,9 +1622,9 @@ document.addEventListener("DOMContentLoaded", () => {
     return meter;
   });
   const drawLorenz = Lab.lorenz(document.getElementById("lorenzCanvas"));
-  function renderLorenz() {
+  function renderLorenz(gone) {
     if (plugin) {
-      for (let h = 0; h < 4; h++) if (fsuFlash[h] > 0) fsuFlash[h]--;
+      for (let h = 0; h < 4; h++) fsuFlash[h] = Math.max(0, fsuFlash[h] - gone);
       burstSum = burstLevel.reduce((sum, b) => sum + b, 0);
       followLorenz();
     } else {
@@ -1628,7 +1633,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     drawLorenz(lx, lz, burstSum);
-    rhoReadout.textContent = "ρ " + rhoEff.toFixed(1);
+    Lab.write(rhoReadout, "ρ " + rhoEff.toFixed(1));
     readings.forEach((meter, q) => meter.show(qVals[q]));
     for (let h = 0; h < 4; h++) {
       capacitors[h].show(capCharge[h], burstLevel[h], fsuFlash[h] > 0);
@@ -1645,15 +1650,15 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       if (!audioOn) livePanVal[h - 1] = getHeadPan(h - 1);
     }
-    requestAnimationFrame(renderLorenz);
   }
-  requestAnimationFrame(renderLorenz);
+  Lab.eachFrame(renderLorenz);
 
   // OLED Waveform Render
   const canvas = document.getElementById("waveCanvas"), ctx = canvas.getContext("2d"), stageBadge = document.getElementById("stageBadge");
   // A mark pressed during the recording, shown where its head will loop once the recording stops.
   // As in Capsule::place: it ends at the press, and is half the loop at most.
   const markedAt = [-1, -1, -1, -1], markFlash = [0, 0, 0, 0];
+  let waveCount = 0;   // goes up when the waveform is new
   function drawMark(h, W) {
     const len = Math.min(markMs() / 1000, recordedSec / 2);
     const start = Math.max(0, Math.min(recordedSec - len, markedAt[h] - len));
@@ -1677,9 +1682,17 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.globalAlpha = 1;
   }
 
+  let drawnAs = "";
   function draw() {
     showHeadsOff();
     const W = canvas.width, H = canvas.height;
+    // Drawn again only when something on it, or in the numbers under it, has changed.
+    const as = JSON.stringify([loopState, recordedSec, waveCount, phases, loopEnabled, markedAt, burstLevel, livePanVal, modAtt.size, autoState.getScaledValue(), threshold.getScaledValue(),
+      paramMap.get("rev_freeze").getNormalisedValue(), preMode, [0, 1, 2, 3].map(h => [headIsOn(h), getBaseHeadWindow(h), getHeadWindow(h), getSizeInfo(h).rev, Math.round(getModulatedParam(`head${h + 1}_pitch`)),
+        modAtt.get(`head${h + 1}_pos`), modAtt.get(`head${h + 1}_size`)])]);
+    const flashing = markFlash.some(t => t && performance.now() - t < 600);
+    if (as === drawnAs && !flashing) return;
+    drawnAs = as;
     ctx.fillStyle = "#14140f"; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = "rgba(235,220,190,0.16)";
     for (let i = 1; i < 8; i++) { const gx = (W / 8) * i; ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
@@ -1736,20 +1749,19 @@ document.addEventListener("DOMContentLoaded", () => {
         ctx.fillStyle = col;
         ctx.fillRect(Math.max(x1, Math.min(x2, phases[h] * W)) - 1.5, yb - 2, 3, 30);
       }
-      document.getElementById(`hudLoop${h}`).textContent = loopEnabled[h] ? "[LOOP]" : "";
-      document.getElementById(`hudPan${h}`).textContent = formatPan(livePanVal[h]);
-      document.getElementById(`hudPos${h}`).textContent = (w.start * recordedSec).toFixed(1) + "s";
+      Lab.write(document.getElementById(`hudLoop${h}`), loopEnabled[h] ? "[LOOP]" : "");
+      Lab.write(document.getElementById(`hudPan${h}`), formatPan(livePanVal[h]));
+      Lab.write(document.getElementById(`hudPos${h}`), (w.start * recordedSec).toFixed(1) + "s");
       const si = getSizeInfo(h);
       const semi = Math.round(getModulatedParam(`head${h+1}_pitch`));
       const pTxt = (semi > 0 ? "+" : "") + semi + "st";
-      document.getElementById(`hudSize${h}`).textContent = (si.rev ? "R " : "F ") + formatSamples(w.len) + " " + pTxt;
+      Lab.write(document.getElementById(`hudSize${h}`), (si.rev ? "R " : "F ") + formatSamples(w.len) + " " + pTxt);
     }
-    if (plugin) stageBadge.textContent = ["EMPTY", "RECORDING", "PLAYING", "OVERDUBBING", "WAITING"][loopState] + (loopState > 0 && loopState < 4 ? ` ${recordedSec.toFixed(1)}s` : "");
-    else stageBadge.textContent = paramMap.get("rev_freeze").getNormalisedValue() > 0.5 ? (preMode === "rev" ? "FROZEN" : "HOLD") : "LIVE";
+    if (plugin) Lab.write(stageBadge, ["EMPTY", "RECORDING", "PLAYING", "OVERDUBBING", "WAITING"][loopState] + (loopState > 0 && loopState < 4 ? ` ${recordedSec.toFixed(1)}s` : ""));
+    else Lab.write(stageBadge, paramMap.get("rev_freeze").getNormalisedValue() > 0.5 ? (preMode === "rev" ? "FROZEN" : "HOLD") : "LIVE");
     ctx.globalAlpha = 1;
-    requestAnimationFrame(draw);
   }
-  requestAnimationFrame(draw);
+  Lab.eachFrame(draw);
 
   // Web MIDI (Faderfox UC4 Setup 17)
   const midiStatus = document.getElementById("midiStatus"), lastCC = document.getElementById("lastCC"), midiNotice = document.getElementById("midiNotice");
@@ -1885,7 +1897,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       // REC says what the next press does.
       const auto = autoState.getScaledValue() > 0, recOn = paramMap.get("rec_toggle").getNormalisedValue() > 0.5;
-      recLabel.textContent = [auto ? "ARM" : "REC", "SET LOOP", recOn ? "DISARM" : "OVERDUB", "STOP DUB", "CANCEL"][loopState];
+      Lab.write(recLabel, [auto ? "ARM" : "REC", "SET LOOP", recOn ? "DISARM" : "OVERDUB", "STOP DUB", "CANCEL"][loopState]);
       recLabel.closest(".pill-ctrl").classList.toggle("waiting", loopState === 4);
       if (changed.includes("tempo")) {
         bpm = live.tempo[0];
@@ -1902,7 +1914,7 @@ document.addEventListener("DOMContentLoaded", () => {
       });
       [recordedSec, sampleRate] = live.length;
       live.heads.forEach((at, h) => { phases[h] = at; headPlaying[h] = live.playing[h] > 0.5; });
-      if (changed.includes("wave")) wavePeaks.set(live.wave);
+      if (changed.includes("wave")) { wavePeaks.set(live.wave); waveCount++; }
     });
   }
 

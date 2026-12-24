@@ -3,6 +3,7 @@
 ## 1.2.1
 
 - **Light on Linux:** the panel is drawn with far less work. On Linux it could lag, and take most of a processor core.
+- **The panel redraws only what has changed.** It drew everything again for every frame, even with nothing playing.
 
 ## 1.2.0
 
