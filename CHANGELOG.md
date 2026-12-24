@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- **Light on Linux:** the panel is drawn with far less work. On Linux it could lag, and take most of a processor core.
+
 ## 1.2.0
 
 Projects saved with 1.0.0 and 1.1.0 open, with Auto off.
