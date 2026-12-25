@@ -50,6 +50,8 @@ From the [latest release](https://github.com/thegdyne/forehead-looper/releases/l
 4. Turn its **Size** down to just right of noon for a short piece of the loop, and move **Pos** to
    choose which piece. Left of noon plays backwards.
 
+There is a full guide, from first loop to what every part does: [docs/GUIDE.md](docs/GUIDE.md).
+
 ## The controls
 
 - **Auto:** press REC and it waits for you to play, then records. Press REC again to set the loop.
