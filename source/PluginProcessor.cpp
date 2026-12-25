@@ -18,6 +18,7 @@ constexpr int schemaVersion = 1;
 // MIDI learn mappings, saved beside the parameters: <MIDI_MAP><MAP param channel cc/></MIDI_MAP>.
 // Channel is 1..16 as people count them.
 constexpr auto midiMapTag = "MIDI_MAP";
+constexpr auto midiChannelKey = "channel";
 
 struct ParameterBounds
 {
@@ -397,6 +398,14 @@ void PluginProcessor::midiForget (const juce::String& id)
 
 void PluginProcessor::midiForgetAll() { learn.forgetAll(); }
 
+void PluginProcessor::midiChannel (int channel)
+{
+    if (channel == learn.channel())
+        return;
+    learn.setChannel (channel);
+    updateHostDisplay (ChangeDetails().withNonParameterStateChanged (true));   // so the host knows there is something to save
+}
+
 juce::var PluginProcessor::midiState() const
 {
     const auto& all = getParameters();
@@ -425,6 +434,7 @@ juce::var PluginProcessor::midiState() const
     state->setProperty ("learning", armed >= 0 ? idOf (armed) : juce::String());
     state->setProperty ("mappings", juce::var (mappings));
     state->setProperty ("defaults", juce::var (defaults));
+    state->setProperty ("channel", learn.channel());
     return juce::var (state);
 }
 
@@ -614,6 +624,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
             child = next;
         }
         auto* map = xml->createNewChildElement (midiMapTag);
+        if (learn.channel() != 0)
+            map->setAttribute (midiChannelKey, learn.channel());
         for (const auto& m : learn.all())
         {
             const auto* ranged = dynamic_cast<const juce::RangedAudioParameter*> (getParameters()[m.target]);
@@ -639,8 +651,10 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         // MIDI mappings: entries for unknown controls or out-of-range numbers are skipped.
         // A project saved without any is loaded as having none.
         std::vector<engine::MidiLearn::Mapping> mappings;
+        auto channelOnly = 0;   // a project from before there was a choice hears them all
         if (auto* map = xml->getChildByName (midiMapTag))
         {
+            channelOnly = map->getIntAttribute (midiChannelKey, 0);
             for (const auto* entry : map->getChildWithTagNameIterator ("MAP"))
             {
                 const auto channel = entry->getIntAttribute ("channel", 0) - 1;
@@ -652,6 +666,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             xml->removeChildElement (map, true);
         }
         learn.replace (mappings);
+        learn.setChannel (channelOnly);
 
         // Drop parameters this build doesn't know, so they aren't saved again, and those a
         // project doesn't save: they keep their current values.

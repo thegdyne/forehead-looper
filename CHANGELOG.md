@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **A MIDI channel of its own:** right-click the panel, MIDI Channel, so that another plugin's controller beside it moves nothing here. All
+  channels until you choose one, and saved with the project. A control you have learned keeps the channel it was learned on.
+
 ## 1.2.1
 
 - **Light on Linux:** the panel is drawn with far less work. On Linux it could lag, and take most of a processor core.
